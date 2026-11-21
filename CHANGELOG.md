@@ -1,0 +1,164 @@
+# Changelog
+
+All notable changes to this package are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow semantic versioning
+with the pre-1.0 rule that a minor version may break the API (each such version has a
+**Migration** section).
+
+## [0.12.3] — 2026-11-21
+
+### Changed
+- First public release as `@hoshinotatsuya/arch-gates`, MIT; documentation in English and
+  Russian; no functional changes.
+- Runtime dependency on the Node range parser raised to `^0.4.1` (the functions used,
+  `satisfiesNodeRange` and `normalizeNodeRange`, did not change); the grouped test runner
+  (development only) raised to `^0.7.2`.
+- The default SARIF tool name of `toSarif` is the new package name.
+- CI moved to GitHub Actions; README examples live in `examples/` and are type-checked.
+
+## [0.12.2]
+
+### Fixed
+- A failure text no longer throws on a thrown value without a prototype, with a throwing
+  `toString`/`Symbol.toPrimitive`, or on an error with a throwing `message` getter (YAML loaders,
+  drizzle migrator, gate controls, TypeScript loading). The gate reports the violation instead of
+  crashing with a stack trace.
+
+## [0.12.1]
+
+### Fixed
+- Windows: the ratchet formatter wrapper (`biome.cmd`/`prettier.cmd`) is started through
+  `cmd.exe /d /s /c` with a command line escaped by the package, not `shell: true` (Node 24
+  DEP0190). Paths with `%`, `!`, `^`, `&`, spaces and quotes reach the formatter literally.
+
+## [0.12.0]
+
+### Added
+- TypeScript 7 support: parsing uses the project's compiler when it has the JS API (5.9, 6.x),
+  otherwise the dependency `@typescript/typescript6`; `typescriptEngine()` reports which.
+- jest 30.5 options in the built-in jest CLI table (`collectTests`, `workerGracefulExitTimeout`).
+
+### Migration
+| What | Before | After |
+|---|---|---|
+| peer `typescript` | `>=5.9` | `>=5.9 <8` |
+| `parseSourceFile` (`/internals`) | `ts.SourceFile` | `ParsedSource` (`{fileName, text}`) |
+| functions that took `ts.SourceFile` (`findWallClockIntervals`, `listTopLevelDeclarations`, …) | any `ts.SourceFile` | a `ParsedSource` from the same engine |
+| `createProgram` / `parseTsconfig` | `ts.Program` / `ts.ParsedCommandLine` | `TypeProgram` / `ParsedTsconfig` |
+
+## [0.11.0]
+
+### Changed
+- `sessionSettingsUnderPooler` judges the whole class of session state that outlives a
+  transaction (`SET`/`RESET`, `set_config` without proven `is_local = true`, temp objects without
+  `ON COMMIT DROP`, `WITH HOLD`, `PREPARE`, `LISTEN`, session advisory locks, `DISCARD`, `LOAD`,
+  `dblink_connect`), in TypeScript literals, templates and concatenation and in `.sql` files
+  under source roots. Text that cannot be resolved where the command is decided is
+  "not parsed".
+
+### Migration
+- New findings: switch to `SET LOCAL`, `set_config(…, true)`, `ON COMMIT DROP`,
+  `pg_advisory_xact_lock`; code on a dedicated connection bypassing the pooler gets an allowlist
+  entry with a reason. `findSessionSettings` (`/internals`) returns `{ line, form, text }`.
+
+## [0.10.2]
+
+### Changed
+- One reason judge for every allowlist: the same reason on several entries and placeholder-only
+  reasons are unexplained; a genuinely shared reason is marked `[группа <name>] …`.
+
+### Migration
+- Rewrite copied reasons per entry, or mark a real shared reason with a group label.
+
+## [0.10.1]
+
+### Changed
+- Node range parser dependency `0.3.1`; package's own allowlist reasons rewritten.
+
+## [0.10.0]
+
+### Added
+- Rules `blockingMigrations`, `sessionSettingsUnderPooler`, `orphanSnapshots`,
+  `constantRelations`, `alertRules`, `envInArtifacts`, `podRequirements`; self-check
+  (`GATE_CONTROLS`, `checkGateControl`); reports `toSarif`, `toJUnit`, `violationLocation`;
+  `changedFiles`/`onlyChanged`; `ArchConfig.selection: 'git'`.
+- `testsRunInGroups` parses shell into a tree (`parseShell`, `findProgramCalls`) and reads jest
+  options from the project's jest-cli.
+
+### Migration
+| Where | What turns red | Fix |
+|---|---|---|
+| `oneDeclarationPerFile` with `{file: number}` | every numeric entry is unexplained | pass `legacyBaseline` or rewrite as `{count, reason}` (≥ 30 chars) |
+| reasons shorter than 30 chars | unexplained | write the reason or set `minReasonLength` |
+| `destructiveMigrations` | `CREATE UNIQUE INDEX` on an existing table | add an entry |
+| `testsRunInGroups` | full runs previously counted as targeted (`-t`, `--bail 1`, `sh -c 'jest'`, …), unknown jest options, programs behind substitutions | run through `jest-groups`, narrow by path or `allowFullRun` |
+| `typeCheckNotSuppressed` | sources outside every tsconfig | add the tsconfig or `allowUnchecked` |
+| `/internals` | `splitShellCommands` and shell dictionaries removed | `parseShell`, `findProgramCalls` |
+
+## [0.9.2]
+- Internal split of the Node pin readers; no behaviour change.
+
+## [0.9.1]
+- The package runs its own architecture gates; the `typeCheckNotSuppressed` title no longer
+  contains the directives it forbids.
+
+## [0.9.0]
+
+### Changed
+- `exports` map: root, `/rules`, `/internals`; parsers and their dictionaries moved to
+  `/internals`. Exported dictionaries and the `rules` object are deeply frozen.
+
+### Migration
+- Import parsers from `@hoshinotatsuya/arch-gates/internals`; `NodeVersionFloorReport.readers`
+  was removed.
+
+## [0.8.0]
+- Node floor reads GitHub Actions, mise, `volta.node`, Kubernetes manifests and Helm charts;
+  `requiredPinKinds`; no `.dockerignore` reads everything git tracks.
+
+## [0.7.2]
+- `testsRunInGroups`: redirections and background `&` no longer turn a full run into a targeted
+  one; `jest .`, `jest '*'` and `jest $F` are full runs.
+
+## [0.7.0]
+
+### Changed
+- Unnamed constraint keys in migration gates include their columns (`t.unique(a)`); migration
+  tags are checked against journal positions; `rules.destructiveMigrations` factory.
+- `testsRunInGroups`: `maxWorkers` inside `projects` is ignored (as jest does); non-running jest
+  flags; malformed JSON is a violation.
+
+### Migration
+- Re-key unnamed UNIQUE/FOREIGN KEY/CHECK/EXCLUDE entries (`t.unique` → `t.unique(a)`).
+
+## [0.6.0]
+- `evaluateDestructiveMigrations`; partial Node ranges (`>=24`, `24.x`) are parsed.
+
+## [0.5.0]
+- Correctness for any consumer: workspaces, Kubernetes, prettier ratchets, Windows formatter
+  wrappers, `.tsx`/`.mts`/`.cts`, Docker context per moby pattern semantics, more wall-clock forms,
+  `respectExcludeDirs` for empty directories.
+
+## [0.4.1]
+- Node range parser `0.1.1`.
+
+## [0.4.0]
+
+### Changed
+- `rules.nodeVersionFloor` uses the full `readNodeVersionFloor` (lockfile `@types/node`
+  included); quoted `#` and `|` no longer split shell commands; jest `maxWorkers` read from the AST.
+
+### Migration
+- New signature `rules.nodeVersionFloor(ARCH, { minPins, loadYaml, floor?, … })`;
+  `evaluateNodeVersionFloor` and `findNodePins` were removed.
+
+## [0.3.1]
+- `satisfiesNodeRange` re-exported from the Node range parser package instead of a copy.
+
+## [0.2.x]
+- `handBuiltErrorsOffWire`, `nodeVersionFloor`, `testsRunInGroups`; flags with array values and
+  `--config` handled.
+
+## [0.1.0]
+- `oneDeclarationPerFile`, `specsDoNotTimeWithWallClock`, `noEmptyDirectories`,
+  `typeCheckNotSuppressed`.

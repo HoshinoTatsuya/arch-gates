@@ -1,0 +1,62 @@
+{
+  "src/ast/create-program.ts": {
+    "count": 8,
+    "reason": "кэш программ TypeScript на процесс: Map programs, его потолок CACHE_LIMIT, тип записи, отпечаток файлов и выселение — внутреннее состояние createProgram; вынесенные, они открыли бы кэш для записи в обход потолка"
+  },
+  "src/ast/find-hand-built-errors.ts": {
+    "count": 6,
+    "reason": "isErrorType, reflectConstructsError, literalMemberName, keepsLiteralPath, siteOf — шаги одного обхода AST в findHandBuiltErrors; вне этого обхода и его checker они не вызываются"
+  },
+  "src/files/list-source-files.ts": {
+    "count": 3,
+    "reason": "образцы расширений (исходник, декларация) — параметры одного отбора listSourceFiles, другого читателя у них нет"
+  },
+  "src/fs/find-empty-directories.ts": {
+    "count": 2,
+    "reason": "NOT_CONTENT — перечень файлов, которые не делают каталог непустым; это часть ответа findEmptyDirectories, и вне него он не читается"
+  },
+  "src/migrations/read-journaled-migrations.ts": {
+    "count": 4,
+    "reason": "MigratorFile, ленивая загрузка readMigrationFiles из drizzle-orm и проверка формы её ответа — адаптер к чужому модулю внутри readJournaledMigrations; тип описывает ответ только этого вызова"
+  },
+  "src/migrations/unnamed-constraint-object.ts": {
+    "count": 3,
+    "reason": "parenthesizedAt и LEAD_BEFORE_PARENTHESIS — разбор скобки после ключевого слова ограничения, шаг единственной функции unnamedConstraintObject"
+  },
+  "src/node-floor/node-floor-readers.ts": {
+    "count": 2,
+    "reason": "NodeFloorReaders — ReturnType фабрики nodeFloorReaders: тип выведен из неё и без неё не существует, экспортируется только для /internals"
+  },
+  "src/node-floor/read-extra-node-pins.ts": {
+    "count": 6,
+    "reason": "три читателя закреплений Node (GitHub Actions, mise, Kubernetes) делят образцы NODE_IMAGE, SETUP_NODE и проверку isRecord; вызываются одной таблицей readNodeVersionFloor и порознь разошлись бы в образцах"
+  },
+  "src/ratchet/normalize-allowlist.ts": {
+    "count": 2,
+    "reason": "LEGACY_REASON — причина, которую normalizeAllowlist ставит записям из legacyBaseline и по которой compareAllowlist их узнаёт; это значение формата нормализации, а не отдельная настройка"
+  },
+  "src/rules/check-hand-built-error-control.ts": {
+    "count": 3,
+    "reason": "CONTROL_SOURCE (заведомо нарушающий исходник) и HAND_BUILT_ERROR_CONTROL_SITES (его ожидаемые места) — фикстура и ответ одной самопроверки; в разных файлах они разойдутся"
+  },
+  "src/rules/evaluate-hand-built-errors.ts": {
+    "count": 3,
+    "reason": "TESTING_DIR и isJudgedProductionFile — выборка файлов, которые судит evaluateHandBuiltErrors; экспорт выборки нужен только /internals"
+  },
+  "src/rules/is-production-file.ts": {
+    "count": 3,
+    "reason": "isProductionFile и isSpecFile — два ответа одного признака SPEC_SUFFIX (исходник продукта — это не спека); порознь признак разойдётся"
+  },
+  "src/rules/read-node-version-floor.ts": {
+    "count": 6,
+    "reason": "опции, формы чтений Dockerfile и CI и отчёт — публичный контракт readNodeVersionFloor, mergeReadings — его шаг слияния; типы описывают вход и выход одной функции"
+  },
+  "src/rules/rules.ts": {
+    "count": 4,
+    "reason": "RawAllowlist, AllowlistedRuleOptions и allowlistedGate — общий каркас фабрик объекта rules: каждая фабрика с allowlist регистрирует через него describe, вне rules он не нужен"
+  },
+  "src/typecheck/find-suppression-lines.ts": {
+    "count": 2,
+    "reason": "SUPPRESSION — образец директив подавления проверки типов, единственный параметр findSuppressionLines"
+  }
+}

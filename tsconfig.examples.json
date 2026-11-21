@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "noEmit": true,
+    "resolveJsonModule": true,
+    "paths": {
+      "@hoshinotatsuya/arch-gates": ["./src/index.ts"],
+      "@hoshinotatsuya/arch-gates/rules": ["./src/rules/rules.ts"],
+      "@hoshinotatsuya/arch-gates/internals": ["./src/internals.ts"]
+    }
+  },
+  "include": ["examples"]
+}

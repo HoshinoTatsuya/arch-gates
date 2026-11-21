@@ -1,0 +1,35 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run typecheck
+      - run: pnpm run lint
+      # Grouped run (jest-groups): groups of at most 300 tests, at most 2 workers each.
+      - run: pnpm test
+      # The packed package installed into throwaway CJS/ESM projects with TypeScript 5.9, 6.0 and 7.0.
+      - run: pnpm run test:consumers
+      - run: pnpm run build
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jest-report
+          path: .jest-report.json
+          if-no-files-found: ignore
