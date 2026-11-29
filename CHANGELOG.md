@@ -7,6 +7,9 @@ with the pre-1.0 rule that a minor version may break the API (each such version 
 
 ## [0.14.0] — 2026-11-29
 
+### Changed
+- Dependency `@hoshinotatsuya/node-guard` ^0.5.0 (English messages): Node version floor texts that come from node-guard are English too.
+
 ### Added
 - The migration gates (`evaluateDestructiveMigrations`, `evaluateBlockingMigrations`, `rules.destructiveMigrations`,
   `rules.blockingMigrations`) and `readJournaledMigrations` read the **drizzle-kit 1.0 layout** too: one

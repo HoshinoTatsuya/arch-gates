@@ -94,8 +94,8 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.12",
-    "@jest/globals": "30.5.2",
     "@hoshinotatsuya/jest-groups": "^0.7.2",
+    "@jest/globals": "30.5.2",
     "@types/jest": "30.0.0",
     "@types/node": "24.0.15",
     "drizzle-orm": "0.45.2",
@@ -106,7 +106,7 @@
     "typescript": "5.9.3"
   },
   "dependencies": {
-    "@hoshinotatsuya/node-guard": "^0.4.1",
+    "@hoshinotatsuya/node-guard": "^0.5.0",
     "@typescript/typescript6": "^6.0.2"
   }
 }
