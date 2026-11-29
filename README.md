@@ -158,7 +158,12 @@ unless it saw **more** than that. Paths are relative to `ArchConfig.root`.
 `evaluateDestructiveMigrations(options)` and `evaluateBlockingMigrations(options)` read
 migrations with the same `readMigrationFiles` of `drizzle-orm` your migrator uses (resolved from
 `migrationsFolder` or `drizzleFrom`; loaded lazily, so a project without drizzle can still import
-the package). Statements are split on top-level `;` outside literals and comments; tables created
+the package). Both drizzle-kit layouts are read: 0.45 (`meta/_journal.json` and `NNNN_name.sql`, the tag is the
+journal tag) and 1.0 (one `<14-digit timestamp>_<name>/migration.sql` per migration, the tag is the folder name).
+drizzle-orm 1.0 is ESM-only: where Jest refuses to `require` it (no `--experimental-vm-modules`), the
+migrator runs in a child Node process instead. Fail-closed: both layouts in one directory, an entry of a 1.0 directory that is not such a folder (a
+stray `.sql` file, a folder without `migration.sql` or with another name: the 1.0 migrator skips or misdates them
+silently), an unreadable `migration.sql` or an empty directory is a `readFailure`. Statements are split on top-level `;` outside literals and comments; tables created
 earlier in the same migration are additive; a `DO` block is named by its position (`#1`).
 
 Options: `migrationsFolder`, `allowlist` (parsed JSON), `allowlistPath` (for messages),
@@ -303,7 +308,9 @@ a value that has no prototype or a throwing `toString`) — each becomes a viola
 - Node.js ≥ 24 (`engines`), CommonJS package usable from ESM.
 - TypeScript 5.9, 6.0 and 7.0 (CJS and ESM consumers, `skipLibCheck: false`) — verified by the
   consumer matrix on the packed tarball.
-- jest 29+ for `/rules` (verified with 30.5.2); drizzle-orm migration journals (`meta/_journal.json`).
+- jest 29+ for `/rules` (verified with 30.5.2); drizzle-kit migration directories of 0.45 (`meta/_journal.json`)
+  and 1.0 (`<timestamp>_<name>/migration.sql`, verified with a directory written by drizzle-kit 1.0.0-rc.6 and
+  read by drizzle-orm 1.0.0-rc.6).
 - Postgres syntax for the SQL rules (statements valid in Postgres 15+).
 
 ## Capacity

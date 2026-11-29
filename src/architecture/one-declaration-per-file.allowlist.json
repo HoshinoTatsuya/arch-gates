@@ -15,9 +15,13 @@
     "count": 2,
     "reason": "NOT_CONTENT is the list of files that do not make a directory non-empty; it is part of the answer of findEmptyDirectories and is not read outside it"
   },
-  "src/migrations/read-journaled-migrations.ts": {
-    "count": 4,
-    "reason": "MigratorFile, the lazy loading of readMigrationFiles from drizzle-orm and the check of its answer's shape are an adapter to a foreign module inside readJournaledMigrations; the type describes the answer of this call only"
+  "src/migrations/read-migration-files-from.ts": {
+    "count": 2,
+    "reason": "isRequireEsmRefusal recognises the one refusal (Jest refusing require of the ESM-only drizzle-orm 1.0) after which readMigrationFilesFrom moves the call to a child process; not used outside it"
+  },
+  "src/migrations/read-migration-files-in-child.ts": {
+    "count": 3,
+    "reason": "CHILD is the script and MAX_ANSWER_BYTES the output ceiling of the child Node process that readMigrationFilesInChild runs; both describe that one process"
   },
   "src/migrations/unnamed-constraint-object.ts": {
     "count": 3,

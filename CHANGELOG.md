@@ -5,6 +5,30 @@ All notable changes to this package are documented here. The format follows
 with the pre-1.0 rule that a minor version may break the API (each such version has a
 **Migration** section).
 
+## [0.14.0] — 2026-11-29
+
+### Added
+- The migration gates (`evaluateDestructiveMigrations`, `evaluateBlockingMigrations`, `rules.destructiveMigrations`,
+  `rules.blockingMigrations`) and `readJournaledMigrations` read the **drizzle-kit 1.0 layout** too: one
+  `<14-digit timestamp>_<name>/migration.sql` folder per migration, the tag is the folder name (what the 1.0
+  migrator records as applied), `when` is the folder timestamp (UTC). Verified against a directory written by
+  `drizzle-kit generate` 1.0.0-rc.6 and read by drizzle-orm 1.0.0-rc.6 (committed as
+  `src/migrations/fixtures/drizzle-kit-1.0.0-rc.6`). The 0.45 layout (`meta/_journal.json`) is read as before.
+- Fail-closed layout checks, each a `readFailure` of the gate: both layouts in one directory; an entry of a 1.0
+  directory that is not a `<timestamp>_<name>` folder with a readable `migration.sql` (a stray `.sql` file, a
+  folder without `migration.sql` or a leftover `meta/`, which the 1.0 migrator skips silently; a folder with
+  another name, which it applies with a meaningless date); an empty directory; a path that is not a readable
+  directory. The migrator's answer is checked against the folders on disk by name, position by position.
+  `.DS_Store` is not judged.
+
+### Changed
+- When Jest refuses to `require` the project's drizzle-orm (`ERR_REQUIRE_ESM`: drizzle-orm 1.0 is ESM-only, and
+  Jest's module registry needs `--experimental-vm-modules` for it), `readMigrationFiles` runs in a child Node
+  process (`process.execPath`), where Node 24 loads it natively. Otherwise it runs in the test process as before.
+  drizzle-orm is still resolved from `migrationsFolder` or `drizzleFrom`.
+- A migrations directory without `meta/_journal.json` is now read as the 1.0 layout; a 0.45 directory whose
+  journal is missing fails with the entries it cannot place instead of `ENOENT … _journal.json`.
+
 ## [0.13.0] — 2026-11-29
 
 ### Added

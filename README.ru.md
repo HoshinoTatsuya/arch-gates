@@ -154,7 +154,13 @@ rules.nodeVersionFloor(ARCH, {
 `evaluateDestructiveMigrations(options)` и `evaluateBlockingMigrations(options)` читают миграции
 тем же `readMigrationFiles` из `drizzle-orm`, что и мигратор проекта (разрешается от
 `migrationsFolder` или `drizzleFrom`; загрузка ленивая — проект без drizzle импортирует пакет и не
-падает). Операторы делятся по `;` верхнего уровня вне литералов и комментариев; таблицы, созданные
+падает). Читаются обе раскладки drizzle-kit: 0.45 (`meta/_journal.json` и `NNNN_name.sql`, тег — тег журнала) и
+1.0 (по `<14-значная метка времени>_<имя>/migration.sql` на миграцию, тег — имя папки). drizzle-orm 1.0 — только
+ESM: там, где Jest отказывается его `require` (без `--experimental-vm-modules`), мигратор запускается в дочернем
+процессе Node. Fail-closed: обе
+раскладки в одном каталоге, запись каталога 1.0, которая не такая папка (лишний файл `.sql`, папка без
+`migration.sql` или с другим именем: мигратор 1.0 молча их пропускает или датирует неверно), нечитаемый
+`migration.sql` или пустой каталог — это `readFailure`. Операторы делятся по `;` верхнего уровня вне литералов и комментариев; таблицы, созданные
 раньше в той же миграции, — аддитивны; DO-блок называется позицией (`#1`).
 
 Опции: `migrationsFolder`, `allowlist` (разобранный JSON), `allowlistPath` (для сообщений),
@@ -297,7 +303,9 @@ Fail-closed везде: нечитаемый allowlist, tsconfig, манифес
 - Node.js ≥ 24 (`engines`), пакет CommonJS, подключается и из ESM.
 - TypeScript 5.9, 6.0 и 7.0 (потребители CJS и ESM, `skipLibCheck: false`) — проверено матрицей
   потребителей на собранном тарболе.
-- jest 29+ для `/rules` (проверено на 30.5.2); журналы миграций drizzle-orm (`meta/_journal.json`).
+- jest 29+ для `/rules` (проверено на 30.5.2); каталоги миграций drizzle-kit 0.45 (`meta/_journal.json`) и 1.0
+  (`<timestamp>_<name>/migration.sql`, проверено на каталоге, записанном drizzle-kit 1.0.0-rc.6 и прочитанном
+  drizzle-orm 1.0.0-rc.6).
 - Синтаксис Postgres для правил SQL (операторы Postgres 15+).
 
 ## Предел

@@ -1,6 +1,6 @@
 {
   "name": "@hoshinotatsuya/arch-gates",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "description": "Architecture gates for TypeScript projects as jest rules with downward-only ratchets: one declaration per file, no wall-clock timing in specs, no type-check suppression, Node version floor, grouped test runs, reviewed migrations, pooler-safe SQL and more.",
   "keywords": [
     "architecture",

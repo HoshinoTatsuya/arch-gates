@@ -1,0 +1,8 @@
+{
+  "name": "arch-gates-test-deps-drizzle-1",
+  "private": true,
+  "description": "drizzle-orm 1.0 for the migration gate specs: its migrator reads the one-folder-per-migration layout of drizzle-kit 1.0. A separate workspace package, so the root drizzle-orm 0.45 stays the one the other specs use.",
+  "devDependencies": {
+    "drizzle-orm": "1.0.0-rc.6"
+  }
+}

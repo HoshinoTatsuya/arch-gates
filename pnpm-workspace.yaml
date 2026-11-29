@@ -3,6 +3,8 @@
 # of the same author are installed right after they are published.
 packages:
   - '.'
+  # drizzle-orm 1.0 for the specs of the drizzle-kit 1.0 migration layout (see its package.json).
+  - 'test-deps/drizzle-1'
 allowBuilds:
   # Native file watcher of jest-haste-map (jest 30.5+, --watch mode). Prebuilt binaries ship in the
   # optional @parcel/watcher-<platform> packages; the install script only builds from source with

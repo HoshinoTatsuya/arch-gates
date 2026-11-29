@@ -1,0 +1,72 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "8c1d5af7-d3ec-4c0c-a21e-4fdf16ba50c2",
+  "prevIds": [
+    "239ad7d8-ecbe-48d3-9bde-5dd1fc5fd974"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "users",
+        "users_name_idx"
+      ],
+      "writes": [
+        "s|idx|public.users_name_idx",
+        "n|idx|public.users_name_idx",
+        "e|idx|public.users_name_idx",
+        "n|rel|public.users_name_idx"
+      ],
+      "reads": [
+        "e|tbl|public.users",
+        "n|sch|public",
+        "e|col|public.users.name"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "users",
+        "email"
+      ],
+      "writes": [
+        "s|col|public.users.email",
+        "n|col|public.users.email",
+        "e|col|public.users.email"
+      ],
+      "reads": [
+        "n|tbl|public.users",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "users",
+        "name": "email",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"users_name_idx\"]"
+    }
+  ]
+}

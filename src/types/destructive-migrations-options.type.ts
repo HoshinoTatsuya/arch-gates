@@ -1,6 +1,9 @@
 /** Input of evaluateDestructiveMigrations. */
 export interface DestructiveMigrationsOptions {
-  /** Absolute path of the drizzle migrations directory (with `meta/_journal.json`). */
+  /**
+   * Absolute path of the drizzle migrations directory: drizzle-kit 0.45 (`meta/_journal.json`) or 1.0
+   * (`<14-digit timestamp>_<name>/migration.sql` folders).
+   */
   readonly migrationsFolder: string;
   /**
    * The allowlist content (an array of DestructiveMigrationAllowlistEntry). The type is
