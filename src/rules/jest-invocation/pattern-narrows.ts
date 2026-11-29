@@ -1,10 +1,10 @@
 /**
- * Сужает ли шаблон выборки jest (позиционный или `--testPathPatterns`) прогон.
- * Нет — у подстановки (`"$F"`: пустая = весь набор, инцидент 09.11), у шаблона
- * без единой буквы (`.`, `*`, `''`, `1` из `--bail 1`: ни одного файла по имени
- * он не называет) и у шаблона, которому отвечает КАЖДЫЙ тест проекта (jest
- * сравнивает его с абсолютным путём как регулярку без учёта регистра). Шаблон,
- * который не регулярка, — `invalid`: jest его не примет.
+ * Whether a jest selection pattern (positional or `--testPathPatterns`) narrows the run.
+ * It does not for a substitution (`"$F"`: empty = the whole suite, the 09.11 incident), for a pattern
+ * without a single letter (`.`, `*`, `''`, `1` from `--bail 1`: it names no file by
+ * name) and for a pattern that EVERY test of the project matches (jest
+ * compares it with the absolute path as a case-insensitive regular expression). A pattern
+ * that is not a regular expression is `invalid`: jest will not accept it.
  */
 export function patternNarrows(
   pattern: string | null,

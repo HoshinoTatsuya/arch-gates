@@ -1,8 +1,8 @@
 import { fixtureProject } from '../testing/fixture-project';
 import { evaluateTestsRunInGroups } from './evaluate-tests-run-in-groups';
 
-describe('evaluateTestsRunInGroups: тесты только группами', () => {
-  const reason = 'покрытие между группами не сливается, прогон только в CI-раннере';
+describe('evaluateTestsRunInGroups: tests only in groups', () => {
+  const reason = 'coverage is not merged between groups, the run happens only in the CI runner';
   const project = fixtureProject({
     'package.json': JSON.stringify({
       scripts: {
@@ -18,8 +18,8 @@ describe('evaluateTestsRunInGroups: тесты только группами', (
     'jest.config.js': 'module.exports = { maxWorkers: 4 };\n',
     'check.sh': [
       '#!/usr/bin/env bash',
-      '# jest здесь в комментарии не считается',
-      // biome-ignore lint/suspicious/noTemplateCurlyInString: это текст скрипта оболочки, а не шаблон JS
+      '# jest here in a comment does not count',
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: this is shell script text, not a JS template
       '"${BIN}/jest-groups" --out x.json -- "${BIN}/jest"',
       'node_modules/.bin/jest \\',
       '  --ci',
@@ -30,21 +30,21 @@ describe('evaluateTestsRunInGroups: тесты только группами', (
   afterAll(() => project.cleanup());
   const config = { root: project.root };
 
-  it('находит полный набор мимо раннера, превышение воркеров и конфиг без потолка', () => {
+  it('finds a full suite bypassing the runner, too many workers and a config without a ceiling', () => {
     const result = evaluateTestsRunInGroups(config, {
       hooks: ['check.sh', '.husky/pre-commit'],
       manifests: ['package.json', 'sub/package.json'],
       allowFullRun: { 'package.json › scripts.test:cov': reason },
     });
     expect(result.violations).toEqual([
-      'package.json › scripts.test:all: полный набор jest мимо jest-groups',
-      'package.json › scripts.test:all: jest без --maxWorkers≤2',
-      'package.json › scripts.test:wide: jest без --maxWorkers≤2',
-      'jest.config.js: maxWorkers не задан числом ≤2 (4)',
-      'sub/package.json › jest: maxWorkers не задан числом ≤2 (нет)',
-      'check.sh: полный набор jest мимо jest-groups',
-      'check.sh: jest без --maxWorkers≤2',
-      '.husky/pre-commit: файла нет',
+      'package.json › scripts.test:all: a full jest suite bypassing jest-groups',
+      'package.json › scripts.test:all: jest without --maxWorkers≤2',
+      'package.json › scripts.test:wide: jest without --maxWorkers≤2',
+      'jest.config.js: maxWorkers is not set to a number ≤2 (4)',
+      'sub/package.json › jest: maxWorkers is not set to a number ≤2 (none)',
+      'check.sh: a full jest suite bypassing jest-groups',
+      'check.sh: jest without --maxWorkers≤2',
+      '.husky/pre-commit: no file',
     ]);
     expect(result.sampleSize).toBe(10);
     expect(result.grouped).toBe(3);
@@ -52,20 +52,23 @@ describe('evaluateTestsRunInGroups: тесты только группами', (
     expect(result.unexplained).toEqual([]);
   });
 
-  it('без допущения прямой test:cov — нарушение; допущение без повода — устаревшее, короткое — необъяснённое', () => {
+  it('without an allowance a direct test:cov is a violation; an allowance without a cause is stale, a short one is unexplained', () => {
     const strict = evaluateTestsRunInGroups(config, { hooks: [] });
     expect(strict.violations).toContain(
-      'package.json › scripts.test:cov: полный набор jest мимо jest-groups',
+      'package.json › scripts.test:cov: a full jest suite bypassing jest-groups',
     );
     const loose = evaluateTestsRunInGroups(config, {
       hooks: [],
-      allowFullRun: { 'package.json › scripts.test:one': reason, 'package.json › scripts.test:cov': 'надо' },
+      allowFullRun: {
+        'package.json › scripts.test:one': reason,
+        'package.json › scripts.test:cov': 'needed',
+      },
     });
     expect(loose.stale).toEqual(['package.json › scripts.test:one']);
     expect(loose.unexplained).toEqual(['package.json › scripts.test:cov']);
   });
 
-  it('причина допущения не строкой — необъяснённая, а не TypeError', () => {
+  it('an allowance reason that is not a string is unexplained, not a TypeError', () => {
     const odd = evaluateTestsRunInGroups(config, {
       hooks: [],
       allowFullRun: { 'package.json › scripts.test:cov': 42 } as unknown as Record<string, string>,
@@ -74,22 +77,22 @@ describe('evaluateTestsRunInGroups: тесты только группами', (
   });
 
   /**
-   * Потолок воркеров из JS-конфига — по AST: комментарий с числом не
-   * засчитывается (прежняя регулярка брала первое совпадение текста — ложно-
-   * зелёный), выражение — «не задан числом», единственный литерал — потолок.
+   * The worker ceiling from a JS config by AST: a comment with a number does not
+   * count (the previous regular expression took the first text match — a false
+   * green), an expression is "not set as a number", a single literal is a ceiling.
    */
   it.each([
-    ['// было maxWorkers: 2\nmodule.exports = { maxWorkers: "100%" };\n', false],
+    ['// was maxWorkers: 2\nmodule.exports = { maxWorkers: "100%" };\n', false],
     ['module.exports = { maxWorkers: Math.min(2, os.cpus().length) };\n', false],
     ['module.exports = { maxWorkers: 2 };\n', true],
-  ])('jest.config.js %j — потолок засчитан: %s', (configText, capped) => {
+  ])('jest.config.js %j — the ceiling counts: %s', (configText, capped) => {
     const project = fixtureProject({
       'package.json': JSON.stringify({ scripts: { test: 'jest-groups -- jest', one: 'jest src/a.spec.ts' } }),
       'jest.config.js': configText,
     });
     try {
       const result = evaluateTestsRunInGroups({ root: project.root }, { hooks: [] });
-      expect(result.violations.some((line) => line.startsWith('jest.config.js: maxWorkers не задан'))).toBe(
+      expect(result.violations.some((line) => line.startsWith('jest.config.js: maxWorkers is not set'))).toBe(
         !capped,
       );
     } finally {
@@ -97,7 +100,7 @@ describe('evaluateTestsRunInGroups: тесты только группами', (
     }
   });
 
-  describe('конфигурация ограничивает воркеров', () => {
+  describe('the configuration limits the workers', () => {
     const capped = fixtureProject({
       'package.json': JSON.stringify({
         scripts: {
@@ -112,20 +115,20 @@ describe('evaluateTestsRunInGroups: тесты только группами', (
     });
     afterAll(() => capped.cleanup());
 
-    it('без флага воркеров берёт конфигурация; флаг выше предела — нарушение всегда', () => {
+    it('without a worker flag the configuration decides; a flag above the limit is always a violation', () => {
       const result = evaluateTestsRunInGroups(
         { root: capped.root },
         {
           hooks: ['check.sh'],
-          allowFullRun: { 'package.json › scripts.test:watch': 'режим наблюдения гоняет изменённые файлы' },
+          allowFullRun: { 'package.json › scripts.test:watch': 'the watch mode runs the changed files' },
         },
       );
-      expect(result.violations).toEqual(['package.json › scripts.test:wide: jest без --maxWorkers≤2']);
+      expect(result.violations).toEqual(['package.json › scripts.test:wide: jest without --maxWorkers≤2']);
       expect(result.stale).toEqual([]);
     });
   });
 
-  describe('значения флагов — не пути; --config — своя конфигурация', () => {
+  describe('flag values are not paths; --config is its own configuration', () => {
     const flags = fixtureProject({
       'package.json': JSON.stringify({
         scripts: {
@@ -147,26 +150,26 @@ describe('evaluateTestsRunInGroups: тесты только группами', (
     });
     afterAll(() => flags.cleanup());
 
-    it('значение --testPathIgnorePatterns не делает прогон точечным; --config судится по названному файлу от каталога команды', () => {
+    it('the value of --testPathIgnorePatterns does not make a run targeted; --config is judged by the named file from the command directory', () => {
       const result = evaluateTestsRunInGroups(
         { root: flags.root },
         { hooks: [], manifests: ['package.json', 'sub/package.json'] },
       );
       expect(result.violations).toEqual([
-        'package.json › scripts.ignored: полный набор jest мимо jest-groups',
-        'package.json › scripts.ignored-many: полный набор jest мимо jest-groups',
-        'package.json › scripts.db-wide: jest без --maxWorkers≤2',
-        'package.json › scripts.db-none: конфигурации jest test/none.json нет',
-        'package.json › scripts.db-none: jest без --maxWorkers≤2',
-        'sub/package.json › scripts.t: jest без --maxWorkers≤2',
+        'package.json › scripts.ignored: a full jest suite bypassing jest-groups',
+        'package.json › scripts.ignored-many: a full jest suite bypassing jest-groups',
+        'package.json › scripts.db-wide: jest without --maxWorkers≤2',
+        'package.json › scripts.db-none: no jest configuration test/none.json',
+        'package.json › scripts.db-none: jest without --maxWorkers≤2',
+        'sub/package.json › scripts.t: jest without --maxWorkers≤2',
       ]);
       expect(result.sampleSize).toBe(8);
     });
   });
 });
 
-/** Внешний аудит 14.11.2026: каждая фикстура — и разрешённое, и запрещённое. */
-describe('evaluateTestsRunInGroups: формы, которые прежде судились неверно', () => {
+/** External audit 14.11.2026: each fixture has both the allowed and the forbidden. */
+describe('evaluateTestsRunInGroups: forms that used to be judged wrongly', () => {
   const projects: Array<{ cleanup(): void }> = [];
   afterAll(() => {
     for (const project of projects) {
@@ -180,7 +183,7 @@ describe('evaluateTestsRunInGroups: формы, которые прежде су
   };
   const manifest = (scripts: Record<string, string>): string => JSON.stringify({ scripts });
 
-  it('maxWorkers проекта jest не читает: корневой потолок рядом с проектами — потолок, только в проекте — нет', () => {
+  it('jest does not read the maxWorkers of a project: a root ceiling next to projects is a ceiling, one only in a project is not', () => {
     expect(
       judge({
         'package.json': manifest({ one: 'jest src/a.spec.ts' }),
@@ -194,12 +197,12 @@ describe('evaluateTestsRunInGroups: формы, которые прежде су
         'jest.config.js': 'module.exports = { projects: [{ maxWorkers: 2 }] };\n',
       }).violations,
     ).toEqual([
-      'package.json › scripts.one: jest без --maxWorkers≤2',
-      'jest.config.js: maxWorkers не задан числом ≤2 (нет)',
+      'package.json › scripts.one: jest without --maxWorkers≤2',
+      'jest.config.js: maxWorkers is not set to a number ≤2 (none)',
     ]);
   });
 
-  it('jest аргументом печати или поиска — не запуск; command jest и npx jest — запуск', () => {
+  it('jest as an argument of printing or searching is not a run; command jest and npx jest are a run', () => {
     const result = judge({
       'package.json': manifest({
         say: 'echo jest && printf jest',
@@ -210,13 +213,13 @@ describe('evaluateTestsRunInGroups: формы, которые прежде су
       'jest.config.js': 'module.exports = { maxWorkers: 2 };\n',
     });
     expect(result.violations).toEqual([
-      'package.json › scripts.run: полный набор jest мимо jest-groups',
-      'package.json › scripts.npx: полный набор jest мимо jest-groups',
+      'package.json › scripts.run: a full jest suite bypassing jest-groups',
+      'package.json › scripts.npx: a full jest suite bypassing jest-groups',
     ]);
     expect(result.sampleSize).toBe(2);
   });
 
-  it('jest, не запускающий тесты (--version, --listTests…), — не прогон; рядом полный прогон — нарушение', () => {
+  it('jest that does not run tests (--version, --listTests…) is not a run; a full run next to it is a violation', () => {
     const result = judge({
       'package.json': manifest({
         version: 'jest --version',
@@ -226,16 +229,18 @@ describe('evaluateTestsRunInGroups: формы, которые прежде су
       }),
       'jest.config.js': 'module.exports = { maxWorkers: 2 };\n',
     });
-    expect(result.violations).toEqual(['package.json › scripts.all: полный набор jest мимо jest-groups']);
+    expect(result.violations).toEqual([
+      'package.json › scripts.all: a full jest suite bypassing jest-groups',
+    ]);
     expect(result.sampleSize).toBe(1);
   });
 
   /**
-   * Внешний аудит 14.11.2026: перенаправление, фон и шаблон «всё дерево»
-   * делали полный прогон «точечным»; `jest $F` — форма инцидента «пустой путь
-   * = весь набор» (2889 тестов одним процессом).
+   * External audit 14.11.2026: a redirection, the background and the "whole tree" pattern
+   * made a full run "targeted"; `jest $F` is the form of the incident "an empty path
+   * = the whole suite" (2889 tests in one process).
    */
-  it('перенаправление, фон, `.` и подстановка — полный набор; путь к спеке — точечный', () => {
+  it('a redirection, the background, `.` and a substitution are a full suite; a path to a spec is targeted', () => {
     expect(
       judge({
         'package.json': manifest({
@@ -251,17 +256,17 @@ describe('evaluateTestsRunInGroups: формы, которые прежде су
         'jest.config.js': 'module.exports = { maxWorkers: 2 };\n',
       }).violations,
     ).toEqual([
-      'package.json › scripts.tee: полный набор jest мимо jest-groups',
-      'package.json › scripts.file: полный набор jest мимо jest-groups',
-      'package.json › scripts.bg: полный набор jest мимо jest-groups',
-      'package.json › scripts.dot: полный набор jest мимо jest-groups',
-      'package.json › scripts.star: полный набор jest мимо jest-groups',
-      'package.json › scripts.variable: полный набор jest мимо jest-groups',
-      'package.json › scripts.quoted: полный набор jest мимо jest-groups',
+      'package.json › scripts.tee: a full jest suite bypassing jest-groups',
+      'package.json › scripts.file: a full jest suite bypassing jest-groups',
+      'package.json › scripts.bg: a full jest suite bypassing jest-groups',
+      'package.json › scripts.dot: a full jest suite bypassing jest-groups',
+      'package.json › scripts.star: a full jest suite bypassing jest-groups',
+      'package.json › scripts.variable: a full jest suite bypassing jest-groups',
+      'package.json › scripts.quoted: a full jest suite bypassing jest-groups',
     ]);
   });
 
-  it('--selectProjects выбирает целый проект — полный набор; путь рядом — точечный', () => {
+  it('--selectProjects selects a whole project — a full suite; a path next to it is targeted', () => {
     expect(
       judge({
         'package.json': manifest({
@@ -272,26 +277,26 @@ describe('evaluateTestsRunInGroups: формы, которые прежде су
         'jest.config.js': 'module.exports = { maxWorkers: 2 };\n',
       }).violations,
     ).toEqual([
-      'package.json › scripts.all: полный набор jest мимо jest-groups',
-      'package.json › scripts.two: полный набор jest мимо jest-groups',
+      'package.json › scripts.all: a full jest suite bypassing jest-groups',
+      'package.json › scripts.two: a full jest suite bypassing jest-groups',
     ]);
   });
 
-  it('JSON, который не разбирается, — нарушение «не разобран» по файлу, а не исключение', () => {
+  it('JSON that does not parse is a "not parsed" violation per file, not an exception', () => {
     expect(
       judge({ 'package.json': '{ scripts: }', 'check.sh': 'jest src/a.spec.ts --maxWorkers=2\n' }, [
         'check.sh',
       ]).violations,
-    ).toEqual([expect.stringMatching(/^package\.json: JSON не разобран — /)]);
+    ).toEqual([expect.stringMatching(/^package\.json: JSON not parsed — /)]);
     expect(
       judge({
         'package.json': manifest({ one: 'jest src/a.spec.ts' }),
         'jest.config.json': '{"maxWorkers": 2,}',
       }).violations,
     ).toEqual([
-      expect.stringMatching(/^jest\.config\.json: JSON не разобран — /),
-      'package.json › scripts.one: jest без --maxWorkers≤2',
-      'jest.config.json: maxWorkers не задан числом ≤2 (нет)',
+      expect.stringMatching(/^jest\.config\.json: JSON not parsed — /),
+      'package.json › scripts.one: jest without --maxWorkers≤2',
+      'jest.config.json: maxWorkers is not set to a number ≤2 (none)',
     ]);
     expect(
       judge({
@@ -301,7 +306,7 @@ describe('evaluateTestsRunInGroups: формы, которые прежде су
     ).toEqual([]);
   });
 
-  it('встроенная --config, которая не разбирается, — нарушение по месту; разбираемая — потолок', () => {
+  it('an inline --config that does not parse is a violation per place; a parseable one is a ceiling', () => {
     expect(
       judge({
         'package.json': manifest({
@@ -310,18 +315,18 @@ describe('evaluateTestsRunInGroups: формы, которые прежде су
         }),
       }).violations,
     ).toEqual([
-      expect.stringMatching(/^package\.json › scripts\.bad › --config: JSON не разобран — /),
-      'package.json › scripts.bad: jest без --maxWorkers≤2',
+      expect.stringMatching(/^package\.json › scripts\.bad › --config: JSON not parsed — /),
+      'package.json › scripts.bad: jest without --maxWorkers≤2',
     ]);
   });
 });
 
 /**
- * Пробелы мутаций аудита 15.11.2026: потолок из `package.json › jest`, ветки
- * «не прогон», отсутствующий манифест, скрипт не строкой, встроенная
- * конфигурация — каждая ветка с разрешённым и запрещённым случаем.
+ * Gaps found by the mutations of the 15.11.2026 audit: the ceiling from `package.json › jest`, the
+ * "not a run" branches, a missing manifest, a script that is not a string, an inline
+ * configuration — each branch with an allowed and a forbidden case.
  */
-describe('evaluateTestsRunInGroups: ветки, которые прежде не проверялись', () => {
+describe('evaluateTestsRunInGroups: branches that used to be unchecked', () => {
   const projects: Array<{ cleanup(): void }> = [];
   afterAll(() => {
     for (const project of projects) {
@@ -336,30 +341,30 @@ describe('evaluateTestsRunInGroups: ветки, которые прежде не
   const one = { one: 'jest src/a.spec.ts' };
 
   it.each<[string, unknown, readonly string[]]>([
-    ['2 — потолок', 2, []],
-    ['"2" строкой — потолок', '2', []],
+    ['2 is a ceiling', 2, []],
+    ['"2" as a string is a ceiling', '2', []],
     [
-      '3 — выше предела',
+      '3 is above the limit',
       3,
       [
-        'package.json › scripts.one: jest без --maxWorkers≤2',
-        'package.json › jest: maxWorkers не задан числом ≤2 (3)',
+        'package.json › scripts.one: jest without --maxWorkers≤2',
+        'package.json › jest: maxWorkers is not set to a number ≤2 (3)',
       ],
     ],
     [
-      '"50%" — не число',
+      '"50%" is not a number',
       '50%',
       [
-        'package.json › scripts.one: jest без --maxWorkers≤2',
-        'package.json › jest: maxWorkers не задан числом ≤2 (50%)',
+        'package.json › scripts.one: jest without --maxWorkers≤2',
+        'package.json › jest: maxWorkers is not set to a number ≤2 (50%)',
       ],
     ],
     [
-      'нет поля',
+      'no field',
       undefined,
       [
-        'package.json › scripts.one: jest без --maxWorkers≤2',
-        'package.json › jest: maxWorkers не задан числом ≤2 (нет)',
+        'package.json › scripts.one: jest without --maxWorkers≤2',
+        'package.json › jest: maxWorkers is not set to a number ≤2 (none)',
       ],
     ],
   ])('package.json › jest.maxWorkers %s', (_name, maxWorkers, violations) => {
@@ -373,23 +378,23 @@ describe('evaluateTestsRunInGroups: ветки, которые прежде не
     ).toEqual(violations);
   });
 
-  it('jest не объектом — «потолка нет», а не TypeError', () => {
+  it('jest that is not an object means "no ceiling", not a TypeError', () => {
     expect(judge({ 'package.json': JSON.stringify({ scripts: one, jest: 5 }) }).violations).toEqual([
-      'package.json › scripts.one: jest без --maxWorkers≤2',
-      'package.json › jest: maxWorkers не задан числом ≤2 (нет)',
+      'package.json › scripts.one: jest without --maxWorkers≤2',
+      'package.json › jest: maxWorkers is not set to a number ≤2 (none)',
     ]);
   });
 
-  it('манифеста нет — нарушение; скрипт не строкой — нарушение по месту', () => {
+  it('a missing manifest is a violation; a script that is not a string is a violation per place', () => {
     expect(
       judge(
         { 'package.json': JSON.stringify({ scripts: { odd: 42, ok: 'tsc' } }) },
         { manifests: ['package.json', 'missing/package.json'] },
       ).violations,
-    ).toEqual(['package.json › scripts.odd: не строка', 'missing/package.json: файла нет']);
+    ).toEqual(['package.json › scripts.odd: not a string', 'missing/package.json: no file']);
   });
 
-  it('вызов, не запускающий тесты, не считается; с неразобранным ключом — считается и судится', () => {
+  it('a call that does not run tests does not count; one with an unparsed flag counts and is judged', () => {
     const result = judge({
       'package.json': JSON.stringify({
         scripts: { list: 'jest --listTests', odd: 'jest --listTests --frobnicate x' },
@@ -398,12 +403,12 @@ describe('evaluateTestsRunInGroups: ветки, которые прежде не
     });
     expect(result.sampleSize).toBe(1);
     expect(result.violations).toEqual([
-      'package.json › scripts.odd: ключ jest --frobnicate неизвестен, а слово за ним (x) — его значение или путь: не разобрано',
-      'package.json › scripts.odd: полный набор jest мимо jest-groups',
+      'package.json › scripts.odd: jest flag --frobnicate is unknown, and the word after it (x) is its value or a path: not parsed',
+      'package.json › scripts.odd: a full jest suite bypassing jest-groups',
     ]);
   });
 
-  it('встроенная --config: потолок — целое число не выше предела, с пробелом перед JSON тоже', () => {
+  it('an inline --config: the ceiling is an integer not above the limit, with a space before the JSON too', () => {
     expect(
       judge({
         'package.json': JSON.stringify({
@@ -418,10 +423,10 @@ describe('evaluateTestsRunInGroups: ветки, которые прежде не
         'test/db.json': JSON.stringify({ maxWorkers: 1 }),
       }).violations,
     ).toEqual([
-      'package.json › scripts.wide: jest без --maxWorkers≤2',
-      'package.json › scripts.none: jest без --maxWorkers≤2',
-      'package.json › scripts.dynamic: --config задан подстановкой — потолок воркеров не определён',
-      'package.json › scripts.dynamic: jest без --maxWorkers≤2',
+      'package.json › scripts.wide: jest without --maxWorkers≤2',
+      'package.json › scripts.none: jest without --maxWorkers≤2',
+      'package.json › scripts.dynamic: --config is set by a substitution — the worker ceiling is not determined',
+      'package.json › scripts.dynamic: jest without --maxWorkers≤2',
     ]);
   });
 });

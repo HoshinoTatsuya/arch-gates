@@ -2,10 +2,10 @@ import type { Pin } from './types/pin.type';
 import type { Reading } from './types/reading.type';
 
 /**
- * Jenkinsfile: образ агента (`docker { image 'node:18' }`, `docker.image('node:18')`)
- * и инструмент `nodejs` (`tools { nodejs 'node-18' }`, `nodejs('NodeJS 18')`).
- * Имя инструмента — метка из настроек Jenkins: мажор берётся из числа в ней,
- * метка без числа — нарушение (какой Node за ней, из репозитория не видно).
+ * Jenkinsfile: the agent image (`docker { image 'node:18' }`, `docker.image('node:18')`)
+ * and the `nodejs` tool (`tools { nodejs 'node-18' }`, `nodejs('NodeJS 18')`).
+ * The tool name is a label from the Jenkins settings: the major is taken from the number in it,
+ * a label without a number is a violation (which Node is behind it is not visible from the repository).
  */
 export function readJenkinsfiles(
   paths: readonly string[],
@@ -33,9 +33,9 @@ export function readJenkinsfiles(
       const label = match[1] ?? '';
       const major = /(?:^|\D)(\d+)(?:\D|$)/.exec(label)?.[1];
       if (major === undefined) {
-        problems.push(`${path}: инструмент nodejs «${label}» — мажор Node в метке не назван`);
+        problems.push(`${path}: nodejs tool "${label}" — the Node major is not named in the label`);
       } else {
-        pins.push({ at: `${path}: nodejs «${label}»`, major: Number(major) });
+        pins.push({ at: `${path}: nodejs "${label}"`, major: Number(major) });
       }
     }
   }

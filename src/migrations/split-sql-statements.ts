@@ -2,24 +2,24 @@ import type { SqlStatement } from '../types/sql-statement.type';
 import { DOLLAR_BODY_PLACEHOLDER } from './dollar-body-placeholder.constant';
 
 /**
- * Операторы SQL-текста по `;` верхнего уровня — так, как их разделит сервер.
+ * Statements of an SQL text by top-level `;` — the way the server splits them.
  *
- * Мигратор отдаёт серверу кусок между `--> statement-breakpoint` целиком, и в
- * куске бывает несколько операторов (шапка-комментарий и CREATE, DO и его
- * `;`), поэтому деление по одним разрывам drizzle-kit не годится.
+ * The migrator sends the server a chunk between `--> statement-breakpoint` as a whole, and a
+ * chunk can hold several statements (a header comment and CREATE, DO and its
+ * `;`), so splitting by drizzle-kit breakpoints alone does not work.
  *
- * Комментарии (`--` до конца строки и вложенные `/* … *\/`) вырезаются.
- * Содержимое строк ('…' с удвоенной кавычкой, E'…' с обратной косой) в
- * `masked` заменяется на `''`, тела в долларовых кавычках ($$…$$, $tag$…$tag$)
- * — на `$body$`. Идентификаторы в двойных кавычках сохраняются: по ним
- * называются объекты.
+ * Comments (`--` to the end of line and nested `/* … *\/`) are cut out.
+ * The content of strings ('…' with a doubled quote, E'…' with a backslash) is
+ * replaced with `''` in `masked`, dollar-quoted bodies ($$…$$, $tag$…$tag$)
+ * with `$body$`. Double-quoted identifiers are kept: objects are
+ * named by them.
  *
- * Незакрытая строка, идентификатор, тело или комментарий — исключение: разбор,
- * который не понял текст, не отвечает «операторов нет».
+ * An unclosed string, identifier, body or comment is an exception: a parser
+ * that did not understand the text does not answer "no statements".
  *
- * `literals` и `bodies` — содержимое вынутых строк (кавычки сняты, удвоение
- * раскрыто) и тел в порядке появления в `masked`; `offset` — позиция первого
- * символа оператора в `sql`.
+ * `literals` and `bodies` are the content of the taken-out strings (quotes removed, doubling
+ * expanded) and bodies in order of appearance in `masked`; `offset` is the position of the first
+ * character of the statement in `sql`.
  */
 export function splitSqlStatements(sql: string): SqlStatement[] {
   const statements: SqlStatement[] = [];
@@ -45,12 +45,12 @@ export function splitSqlStatements(sql: string): SqlStatement[] {
   const isIdentifierChar = (char: string | undefined): boolean =>
     char !== undefined && /[A-Za-z0-9_$]/.test(char);
 
-  /** Позиция закрывающей кавычки с учётом удвоения (и обратной косой в E'…'). */
+  /** Position of the closing quote, taking doubling into account (and the backslash in E'…'). */
   const closingQuote = (from: number, quote: string, backslashEscapes: boolean): number => {
     let index = from;
     for (;;) {
       if (index >= sql.length) {
-        throw new Error(`незакрытый литерал ${quote}…`);
+        throw new Error(`unclosed literal ${quote}…`);
       }
       const char = sql[index];
       if (backslashEscapes && char === '\\') {
@@ -94,14 +94,14 @@ export function splitSqlStatements(sql: string): SqlStatement[] {
         }
       }
       if (depth > 0) {
-        throw new Error('незакрытый комментарий /*');
+        throw new Error('unclosed comment /*');
       }
       index = cursor;
       text += ' ';
       masked += ' ';
     } else if (char === "'") {
-      // E'…' — строка с экранированием обратной косой: E сразу перед кавычкой и
-      // не хвост идентификатора.
+      // E'…' is a string with backslash escaping: E right before the quote and
+      // not the tail of an identifier.
       const backslashEscapes = /[Ee]/.test(sql[index - 1] ?? '') && !isIdentifierChar(sql[index - 2]);
       const end = closingQuote(index + 1, "'", backslashEscapes);
       const content = sql.slice(index + 1, end);
@@ -111,7 +111,7 @@ export function splitSqlStatements(sql: string): SqlStatement[] {
           : content.replace(/''/g, "'"),
       );
       text += sql.slice(index, end + 1);
-      // Префикс E — часть литерала: в masked он уходит вместе с содержимым.
+      // The E prefix is part of the literal: in masked it goes away together with the content.
       masked = `${backslashEscapes ? masked.slice(0, -1) : masked}''`;
       index = end + 1;
     } else if (char === '"') {
@@ -120,7 +120,7 @@ export function splitSqlStatements(sql: string): SqlStatement[] {
       masked += sql.slice(index, end + 1);
       index = end + 1;
     } else if (char === '$' && !isIdentifierChar(sql[index - 1])) {
-      // $1 — параметр, а не тело: тег начинается с буквы или пуст.
+      // $1 is a parameter, not a body: a tag starts with a letter or is empty.
       const tag = /^\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$/.exec(sql.slice(index))?.[0];
       if (tag === undefined) {
         text += char;
@@ -129,7 +129,7 @@ export function splitSqlStatements(sql: string): SqlStatement[] {
       } else {
         const end = sql.indexOf(tag, index + tag.length);
         if (end === -1) {
-          throw new Error(`незакрытое тело ${tag}`);
+          throw new Error(`unclosed body ${tag}`);
         }
         text += sql.slice(index, end + tag.length);
         masked += DOLLAR_BODY_PLACEHOLDER;

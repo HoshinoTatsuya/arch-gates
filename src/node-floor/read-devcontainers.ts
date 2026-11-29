@@ -6,10 +6,10 @@ import type { Reading } from './types/reading.type';
 
 /**
  * Dev Containers (`.devcontainer/devcontainer.json`, `.devcontainer.json`):
- * образ (`image`) и фича Node (`ghcr.io/devcontainers/features/node:1` с
- * `version`). JSON с комментариями — разборщиком компилятора TypeScript (тот же
- * JSONC, что у tsconfig). Dockerfile из `build.dockerfile` судится сам, как
- * любой Dockerfile.
+ * the image (`image`) and the Node feature (`ghcr.io/devcontainers/features/node:1` with
+ * `version`). JSON with comments is parsed by the TypeScript compiler's parser (the same
+ * JSONC as for tsconfig). A Dockerfile from `build.dockerfile` is judged on its own, like
+ * any Dockerfile.
  */
 export function readDevcontainers(
   paths: readonly string[],
@@ -22,7 +22,7 @@ export function readDevcontainers(
     const parsed = ts.parseConfigFileTextToJson(path, read(path));
     if (parsed.error !== undefined || typeof parsed.config !== 'object' || parsed.config === null) {
       problems.push(
-        `${path}: не разобран — ${parsed.error === undefined ? 'не объект' : ts.flattenDiagnosticMessageText(parsed.error.messageText, '\n')}`,
+        `${path}: not parsed — ${parsed.error === undefined ? 'not an object' : ts.flattenDiagnosticMessageText(parsed.error.messageText, '\n')}`,
       );
       continue;
     }
@@ -48,7 +48,9 @@ export function readDevcontainers(
           : settings;
       const major = nodeMajorOf(version);
       if (major === null) {
-        problems.push(`${path}: фича ${feature} с version «${String(version)}» — версию не определить`);
+        problems.push(
+          `${path}: feature ${feature} with version "${String(version)}" — the version cannot be determined`,
+        );
       } else {
         pins.push({ at: `${path}: ${feature}`, major });
       }

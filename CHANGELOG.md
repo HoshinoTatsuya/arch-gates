@@ -5,6 +5,32 @@ All notable changes to this package are documented here. The format follows
 with the pre-1.0 rule that a minor version may break the API (each such version has a
 **Migration** section).
 
+## [0.13.0] — 2026-11-29
+
+### Added
+- `rules.noForbiddenScripts(config, options)` and `evaluateForbiddenScripts(config, options)`: keep a
+  repository in one human language except declared translations. No character of the forbidden
+  Unicode `scripts` (e.g. `['Cyrillic']`) in any repository text file (tracked plus untracked and
+  not ignored) outside `allowFiles` (e.g. `['README.ru.md']`) and `excludeDirs`; one violation per
+  line as `path:line:column — <Script> text: <excerpt>`; binary files are skipped and counted.
+  Fails closed: outside a git work tree, on an empty or invalid `scripts` list, and on an
+  allowance for a file that is not in the repository. Enabled on this package itself.
+
+### Changed
+- **Breaking for anyone matching message text:** all violation messages, error texts, log lines,
+  report texts (JUnit `name="no violations"`), jest test titles registered by the rule factories,
+  code comments and test names are now in English.
+- **Breaking (parsed markers):** the shared-reason group label is now `[group <name>] …` (was a
+  Russian-language label), and the closed set of placeholder phrases in allowlist reasons is
+  English (`temporary`, `for now`, `later`, `will split`, `on the next edit of the file`, `in the
+  next iteration`, `historically`…) instead of Russian phrases; `TODO`, `FIXME`, `TBD`, `WIP`,
+  `XXX`, `legacy` stay. The default placeholder reason of a numeric allowlist entry of the
+  previous format is `<no reason: previous format>`.
+
+### Migration
+- Rename the Russian-language group labels in allowlist reasons to `[group <name>]`.
+- Update any assertion or tooling that matches message texts or test titles of this package.
+
 ## [0.12.3] — 2026-11-21
 
 ### Changed
@@ -65,7 +91,8 @@ with the pre-1.0 rule that a minor version may break the API (each such version 
 
 ### Changed
 - One reason judge for every allowlist: the same reason on several entries and placeholder-only
-  reasons are unexplained; a genuinely shared reason is marked `[группа <name>] …`.
+  reasons are unexplained; a genuinely shared reason is marked with a group label (a Russian-language
+  label until 0.13.0, `[group <name>] …` since 0.13.0).
 
 ### Migration
 - Rewrite copied reasons per entry, or mark a real shared reason with a group label.

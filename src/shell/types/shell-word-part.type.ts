@@ -1,14 +1,14 @@
 import type { ShellCommand } from './shell-command.type';
 
 /**
- * Часть слова оболочки. `quoted` — часть стояла в кавычках (или экранирована):
- * такой текст не делится на слова и не раскрывается шаблоном.
- *  - `literal` — текст как есть (кавычки и экраны сняты);
- *  - `parameter` — `$X`, `${X…}`, `$@`, `$1`: значение известно только при
- *    исполнении; `nested` — команды, исполняемые внутри (`${X:-$(cmd)}`);
- *  - `command` — `$(…)`, обратные кавычки, `<(…)`: вложенный скрипт,
- *    исполняемый здесь же;
- *  - `arithmetic` — `$((…))`: значение вычисляется, `nested` — подстановки внутри.
+ * A part of a shell word. `quoted`: the part stood in quotes (or was escaped):
+ * such text is not split into words and is not expanded as a pattern.
+ *  - `literal` is the text as is (quotes and escapes removed);
+ *  - `parameter` is `$X`, `${X…}`, `$@`, `$1`: the value is known only at
+ *    execution; `nested` are the commands executed inside (`${X:-$(cmd)}`);
+ *  - `command` is `$(…)`, backquotes, `<(…)`: a nested script
+ *    executed right here;
+ *  - `arithmetic` is `$((…))`: the value is computed, `nested` are the substitutions inside.
  */
 export type ShellWordPart =
   | { readonly kind: 'literal'; readonly text: string; readonly quoted: boolean }

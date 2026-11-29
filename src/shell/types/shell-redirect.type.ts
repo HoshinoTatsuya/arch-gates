@@ -2,9 +2,9 @@ import type { ShellCommand } from './shell-command.type';
 import type { ShellWord } from './shell-word.type';
 
 /**
- * Перенаправление: оператор (`>`, `>>`, `2>&1` — `>&` с целью `1`, `<<`…),
- * цель — слово. У here-документа цель — разделитель, а `heredoc` — тело и
- * подстановки в нём (только при разделителе без кавычек: `<<'EOF'` — данные).
+ * A redirection: the operator (`>`, `>>`, `2>&1` is `>&` with target `1`, `<<`…),
+ * the target is a word. For a here-document the target is the delimiter, and `heredoc` is the body and
+ * the substitutions in it (only with an unquoted delimiter: `<<'EOF'` is data).
  */
 export interface ShellRedirect {
   readonly operator: string;

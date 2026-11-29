@@ -1,12 +1,12 @@
 import { deepFreeze } from '../deep-freeze';
 
 /**
- * Виды ограничений, которых у таблицы не больше одного: ключ безымянного
- * ограничения такого вида — `таблица.вид` без списка колонок (`t.primary_key`).
- * Два таких ограничения на одной таблице Postgres не примет, поэтому ключи не
- * сталкиваются, а прежние записи allowlist остаются верными. Прочие виды
- * (UNIQUE, FOREIGN KEY, CHECK, EXCLUDE) называются со списком колонок или
- * выражением: иначе одна запись покрывала бы два разных ограничения.
+ * Constraint kinds of which a table has at most one: the key of an unnamed
+ * constraint of such a kind is `table.kind` without a column list (`t.primary_key`).
+ * Postgres will not accept two such constraints on one table, so the keys do not
+ * collide, and earlier allowlist entries stay correct. Other kinds
+ * (UNIQUE, FOREIGN KEY, CHECK, EXCLUDE) are named with a column list or an
+ * expression: otherwise one entry would cover two different constraints.
  */
 export const SINGLE_PER_TABLE_CONSTRAINT_KINDS = ['PRIMARY KEY'] as const;
 

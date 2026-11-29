@@ -1,12 +1,12 @@
 import { listShellCommandNames } from './list-shell-command-names';
 
-describe('listShellCommandNames: что shell исполнит на этой машине', () => {
-  it('разделители команд, продолжения, присваивания, ключевые слова и обёртки', () => {
+describe('listShellCommandNames: what the shell executes on this machine', () => {
+  it('command separators, continuations, assignments, keywords and wrappers', () => {
     expect(listShellCommandNames('a && b || c; d | e & f\ng')).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g']);
     expect(listShellCommandNames('docker build \\\n  -t x .')).toEqual(['docker']);
     expect(listShellCommandNames('A=1 B="x y" node x.js')).toEqual(['node']);
-    // `fi`, `for … in …`, `done` — не команды (до внешнего аудита 14.11.2026
-    // они попадали в список имён).
+    // `fi`, `for … in …`, `done` are not commands (before the external audit of 14.11.2026
+    // they got into the list of names).
     expect(listShellCommandNames('if [ -n "$X" ]; then git fetch; fi; for f in a; do npm ci; done')).toEqual([
       '[',
       'git',
@@ -16,7 +16,7 @@ describe('listShellCommandNames: что shell исполнит на этой м�
       'node',
     ]);
     expect(listShellCommandNames('command -v node && command -p node x')).toEqual(['command', 'node']);
-    expect(listShellCommandNames('# node в комментарии\necho x # node')).toEqual(['echo']);
+    expect(listShellCommandNames('# node in a comment\necho x # node')).toEqual(['echo']);
   });
 
   it.each([
@@ -37,11 +37,11 @@ describe('listShellCommandNames: что shell исполнит на этой м�
     ['gosu app node x.js'],
     ['su-exec app:app node x.js'],
     ['nice -n 5 ionice -c3 timeout 60 node x.js'],
-  ])('обёртка видна насквозь: %s', (script) => {
+  ])('a wrapper is seen through: %s', (script) => {
     expect(listShellCommandNames(script)).toEqual(['node']);
   });
 
-  it('подстановки исполняются здесь; одинарные кавычки — литерал', () => {
+  it('substitutions are executed here; single quotes are a literal', () => {
     expect(listShellCommandNames('echo $(yc iam create-token) | docker login')).toEqual([
       'yc',
       'echo',
@@ -50,11 +50,11 @@ describe('listShellCommandNames: что shell исполнит на этой м�
     expect(listShellCommandNames('X="$(getent hosts "$H" | awk \'{print $1}\')"')).toEqual(['getent', 'awk']);
     expect(listShellCommandNames('echo "`node -v`"')).toEqual(['node', 'echo']);
     expect(listShellCommandNames("echo '$(node -v)'")).toEqual(['echo']);
-    // Вывод подстановки на месте имени — неизвестная команда, а не пропуск.
+    // The output of a substitution in the name position is an unknown command, not a skip.
     expect(listShellCommandNames('$(which node) x.js')).toEqual(['which', '\u0000']);
   });
 
-  it('sh -c и eval исполняются здесь; аргументы docker и ssh — нет', () => {
+  it('sh -c and eval are executed here; the arguments of docker and ssh are not', () => {
     expect(listShellCommandNames("bash -ec 'echo; npx tsx y.ts'")).toEqual(['bash', 'echo', 'npx']);
     expect(listShellCommandNames('eval "node x"')).toEqual(['eval', 'node']);
     expect(listShellCommandNames("docker run --rm img \\\n  sh -c 'node x && pnpm exec jest'")).toEqual([
@@ -63,22 +63,22 @@ describe('listShellCommandNames: что shell исполнит на этой м�
     expect(listShellCommandNames('ssh host "cd /app && node x"')).toEqual(['ssh']);
   });
 
-  it('тело here-документа — данные', () => {
+  it('the body of a here-document is data', () => {
     expect(listShellCommandNames('cat <<EOF > f\nnode x\nEOF\necho after')).toEqual(['cat', 'echo']);
     expect(listShellCommandNames("cat <<-'END'\n\tnode x\n\tEND\npnpm i")).toEqual(['cat', 'pnpm']);
   });
 
-  it('несколько here-документов в строке — тела всех данные, команда после них — команда', () => {
+  it('several here-documents in a line — the bodies of all are data, the command after them is a command', () => {
     expect(listShellCommandNames('cat <<A <<-B\nnode a\nA\nnode b\n\tB\necho done')).toEqual(['cat', 'echo']);
     expect(listShellCommandNames('cat <<A\nnode a\nA\nnode b')).toEqual(['cat', 'node']);
   });
 
   /**
-   * Внешний аудит 14.11.2026: `fi`, `done`, `esac`, заголовки `for`/`select`/
-   * `case` и `function f` давали «имена команд»; переменная цикла `node` не
-   * должна стать запуском node, а команда в теле — должна.
+   * External audit 14.11.2026: `fi`, `done`, `esac`, the headers of `for`/`select`/
+   * `case` and `function f` produced "command names"; the loop variable `node` must not
+   * become a run of node, while a command in the body must.
    */
-  it('составные команды: закрывающие слова и заголовки — не команды, тело — команды', () => {
+  it('compound commands: closing words and headers are not commands, the body is commands', () => {
     expect(
       listShellCommandNames(
         'for node in a b; do npm x; done\nif true; then pnpm i; fi\ncase "$x" in a) yarn ;; esac\nfunction f { node x; }\nselect n in a; do echo; done',
@@ -87,9 +87,9 @@ describe('listShellCommandNames: что shell исполнит на этой м�
     expect(listShellCommandNames('for f in $(node -p 1); do :; done')).toEqual(['node', ':']);
   });
 
-  it('незакрытая кавычка или подстановка — отказ, а не пропуск', () => {
-    expect(() => listShellCommandNames("echo 'x")).toThrow(/незакрытая одинарная/);
-    expect(() => listShellCommandNames('echo "x')).toThrow(/незакрытая двойная/);
-    expect(() => listShellCommandNames('echo $(node')).toThrow(/незакрытая подстановка/);
+  it('an unclosed quote or substitution is a refusal, not a skip', () => {
+    expect(() => listShellCommandNames("echo 'x")).toThrow(/unclosed single/);
+    expect(() => listShellCommandNames('echo "x')).toThrow(/unclosed double/);
+    expect(() => listShellCommandNames('echo $(node')).toThrow(/unclosed substitution/);
   });
 });

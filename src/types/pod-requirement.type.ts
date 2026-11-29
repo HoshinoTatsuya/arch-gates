@@ -1,10 +1,10 @@
 /**
- * Требование платформы к каждому поду релиза:
- *  - `seccomp` — `seccompProfile.type` RuntimeDefault|Localhost у пода ИЛИ у
- *    каждого контейнера (Pod Security Standards засчитывают оба места);
- *  - `runAsNonRoot` — у пода или у каждого контейнера, и ни один не `false`;
- *  - `noPrivilegeEscalation` — `allowPrivilegeEscalation: false` у каждого контейнера;
- *  - `dropAll` — `capabilities.drop` с `ALL` у каждого контейнера;
- *  - `resources` — `requests.cpu`, `requests.memory`, `limits.memory` у каждого контейнера.
+ * A platform requirement for each pod of a release:
+ *  - `seccomp`: `seccompProfile.type` RuntimeDefault|Localhost on the pod OR on
+ *    each container (Pod Security Standards accept both places);
+ *  - `runAsNonRoot`: on the pod or on each container, and none is `false`;
+ *  - `noPrivilegeEscalation`: `allowPrivilegeEscalation: false` on each container;
+ *  - `dropAll`: `capabilities.drop` with `ALL` on each container;
+ *  - `resources`: `requests.cpu`, `requests.memory`, `limits.memory` on each container.
  */
 export type PodRequirement = 'seccomp' | 'runAsNonRoot' | 'noPrivilegeEscalation' | 'dropAll' | 'resources';

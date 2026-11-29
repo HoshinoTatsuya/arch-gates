@@ -7,45 +7,45 @@ import { TEMPORAL_NOW_NON_READINGS } from './temporal-now-non-readings.constant'
 import { ts } from './typescript-api';
 
 /**
- * Места, где код сравнивает ДВА показания реальных часов: разность, порядок
- * (`<`, `<=`, `>`, `>=`), равенство (`===`, `!==`, `==`, `!=`), матчер jest
- * (`toBe`, `toEqual`, `toStrictEqual`, `toBeCloseTo`, порядок) с показаниями
- * по обе стороны, вызов читающей часы функции с показанием в аргументе,
- * `process.hrtime(начало)`, сравнение моментов Temporal (`a.since(b)`,
- * `a.until(b)`, `a.equals(b)`, `Temporal.Instant.compare(a, b)`). Замер сам по
- * себе — `performance.measure(…)`, `.duration` записи из
- * `performance.getEntries*()`, `console.timeEnd`/`console.timeLog` (печатают
- * длительность от `console.time`; находка — одна на замер, у `timeEnd`).
- * Это и есть замер длительности, а замер длительности на занятой машине —
- * флак: верхняя граница зелена, пока машина свободна. Равенство двух показаний
- * — тот же флак с другой стороны: «за время шага часы не сдвинулись» верно,
- * пока машина быстрая.
+ * Places where code compares TWO readings of the real clock: a difference, ordering
+ * (`<`, `<=`, `>`, `>=`), equality (`===`, `!==`, `==`, `!=`), a jest matcher
+ * (`toBe`, `toEqual`, `toStrictEqual`, `toBeCloseTo`, ordering) with readings
+ * on both sides, a call of a clock-reading function with a reading in an argument,
+ * `process.hrtime(start)`, comparison of Temporal moments (`a.since(b)`,
+ * `a.until(b)`, `a.equals(b)`, `Temporal.Instant.compare(a, b)`). A measurement by
+ * itself: `performance.measure(…)`, `.duration` of an entry from
+ * `performance.getEntries*()`, `console.timeEnd`/`console.timeLog` (they print
+ * the duration since `console.time`; one finding per measurement, at `timeEnd`).
+ * That is exactly measuring a duration, and measuring a duration on a busy machine
+ * is a flake: the upper bound is green while the machine is idle. Equality of two readings
+ * is the same flake from the other side: "the clock did not move during the step" holds
+ * while the machine is fast.
  *
- * Показание — значение, которое само есть момент времени: `Date.now()`,
- * `new Date()` без аргументов, `performance.now()`, `performance.timeOrigin`,
- * `performance.mark(…)` (и его `.startTime`), `process.hrtime()`,
- * `process.uptime()`, `Temporal.Now.*()` (и `.epochMilliseconds`/
- * `.epochNanoseconds` такого момента); имя, которому такое значение
- * присвоено; `.getTime()` и `.valueOf()` показания; показание, сдвинутое на
- * НЕ-показание (`Date.now() + 1_000` — дедлайн, тоже момент) или
- * `performance.timeOrigin + performance.now()` (абсолютный момент); вызов
- * функции, которая показание возвращает. Всё транзитивно.
+ * A reading is a value that is itself a moment in time: `Date.now()`,
+ * `new Date()` without arguments, `performance.now()`, `performance.timeOrigin`,
+ * `performance.mark(…)` (and its `.startTime`), `process.hrtime()`,
+ * `process.uptime()`, `Temporal.Now.*()` (and `.epochMilliseconds`/
+ * `.epochNanoseconds` of such a moment); a name such a value is
+ * assigned to; `.getTime()` and `.valueOf()` of a reading; a reading shifted by
+ * a NON-reading (`Date.now() + 1_000` is a deadline, also a moment) or
+ * `performance.timeOrigin + performance.now()` (an absolute moment); a call of a
+ * function that returns a reading. All of it transitively.
  *
- * Показанием НЕ считается то, что момент лишь содержит: объект фикстуры с
- * полем `createdAt: new Date()`, построитель, внутри которого читаются часы.
- * Широкое «зависит от часов» давало сотни срабатываний на фикстурах, а гейт,
- * который краснеет на честном коде, отключат. `Date.now() - DAY_MS` — момент
- * «сутки назад», а не замер, и не флакает. `jest.now()` — поддельные часы, их
- * сдвигает сама спека.
+ * NOT a reading is what merely contains a moment: a fixture object with
+ * the field `createdAt: new Date()`, a builder that reads the clock inside.
+ * A broad "depends on the clock" gave hundreds of hits on fixtures, and a gate
+ * that goes red on honest code gets switched off. `Date.now() - DAY_MS` is the moment
+ * "a day ago", not a measurement, and it does not flake. `jest.now()` is the fake clock,
+ * moved by the spec itself.
  *
- * Имена сопоставляются по файлу целиком, без учёта областей видимости
- * (затенение не разбирается намеренно): одноимённая переменная в соседнем
- * блоке или параметр с тем же именем тоже сочтутся показанием. Ошибка здесь
- * только в одну сторону — лишняя находка, а не пропуск: имя становится
- * показанием, если ХОТЬ ОДНО его присваивание — показание. Лишнее срабатывание
- * дешевле пропуска — оно требует записи с причиной в списке допущений, а
- * пропуск возвращает флак. Разбор областей видимости ради точности добавил бы
- * второй путь (символы компилятора) и ничего не закрыл бы.
+ * Names are matched across the whole file, ignoring scopes
+ * (shadowing is deliberately not resolved): a variable with the same name in a neighbouring
+ * block or a parameter with the same name also counts as a reading. The error here goes
+ * only one way, an extra finding rather than a miss: a name becomes
+ * a reading if AT LEAST ONE of its assignments is a reading. An extra hit
+ * is cheaper than a miss: it requires an entry with a reason in the allowlist, while
+ * a miss brings the flake back. Resolving scopes for precision would add
+ * a second path (compiler symbols) and close nothing.
  */
 export function findWallClockIntervals(parsed: ParsedSource): WallClockInterval[] {
   const source = asTsSourceFile(parsed);
@@ -84,8 +84,8 @@ export function findWallClockIntervals(parsed: ParsedSource): WallClockInterval[
     'toBeGreaterThanOrEqual',
   ]);
 
-  // `globalThis.performance?.now` и `performance.now` — один и тот же вызов;
-  // псевдоним (`perf.now`, `hrtime.bigint`) — тоже (collectClockAliases).
+  // `globalThis.performance?.now` and `performance.now` are the same call;
+  // so is an alias (`perf.now`, `hrtime.bigint`) (collectClockAliases).
   const aliases = collectClockAliases(source);
   const calleeName = (expression: TS.Expression): string => {
     const text = expression
@@ -98,8 +98,8 @@ export function findWallClockIntervals(parsed: ParsedSource): WallClockInterval[
   };
 
   /**
-   * Вызов `Temporal.Now.instant()` и прочие `Temporal.Now.*` (`Temporal.now` —
-   * имя ранних полифиллов), кроме тех, что часов не читают
+   * A call of `Temporal.Now.instant()` and the other `Temporal.Now.*` (`Temporal.now` is
+   * the name in early polyfills), except those that do not read the clock
    * (TEMPORAL_NOW_NON_READINGS).
    */
   const nonReadings: readonly string[] = TEMPORAL_NOW_NON_READINGS;
@@ -116,7 +116,7 @@ export function findWallClockIntervals(parsed: ParsedSource): WallClockInterval[
       calleeName(node.expression) === 'Date' &&
       (node.arguments === undefined || node.arguments.length === 0));
 
-  // Имя в позиции объявления или ключа свойства — не обращение к значению.
+  // A name in a declaration or property key position is not a value access.
   const isValueReference = (identifier: TS.Identifier): boolean => {
     const parent = identifier.parent;
     const isNamedDeclaration =
@@ -131,7 +131,7 @@ export function findWallClockIntervals(parsed: ParsedSource): WallClockInterval[
     return !(isNamedDeclaration && parent.name === identifier);
   };
 
-  /** Поля, которые у показания — тот же момент числом. */
+  /** Fields that hold the same moment of a reading as a number. */
   const momentFields = new Set([
     'startTime',
     'epochMilliseconds',
@@ -139,14 +139,14 @@ export function findWallClockIntervals(parsed: ParsedSource): WallClockInterval[
     'epochMicroseconds',
     'epochSeconds',
   ]);
-  /** Методы моментов Temporal, сравнивающие два момента. */
+  /** Methods of Temporal moments that compare two moments. */
   const temporalComparisons = new Set(['since', 'until', 'equals']);
   const entryCalls = new Set([
     'performance.getEntries',
     'performance.getEntriesByName',
     'performance.getEntriesByType',
   ]);
-  /** Имена, которым присвоены записи `performance.getEntries*()` или их список. */
+  /** Names assigned entries of `performance.getEntries*()` or their list. */
   const entryNames = new Set<string>();
 
   const readings = new Set<string>();
@@ -176,7 +176,7 @@ export function findWallClockIntervals(parsed: ParsedSource): WallClockInterval[
       return readings.has(current.text) && isValueReference(current);
     }
     if (ts.isPropertyAccessExpression(current) && momentFields.has(current.name.text)) {
-      // `mark.startTime`, `instant.epochMilliseconds` — тот же момент числом.
+      // `mark.startTime`, `instant.epochMilliseconds` are the same moment as a number.
       return isReading(current.expression);
     }
     if (ts.isCallExpression(current)) {
@@ -185,16 +185,16 @@ export function findWallClockIntervals(parsed: ParsedSource): WallClockInterval[
         return isReading(callee.expression);
       }
       if (ts.isIdentifier(callee) && ['Number', 'BigInt'].includes(callee.text)) {
-        // Элемент берётся деструктуризацией с явной проверкой: проверка длины
-        // тип индексного доступа не сужает, а обращение `arguments[0]` в
-        // strict-режиме остаётся «возможно undefined».
+        // The element is taken by destructuring with an explicit check: a length check
+        // does not narrow the type of an index access, and accessing `arguments[0]` in
+        // strict mode stays "possibly undefined".
         const [argument] = current.arguments;
         return current.arguments.length === 1 && argument !== undefined && isReading(argument);
       }
       return ts.isIdentifier(callee) && readingFunctions.has(callee.text);
     }
     if (ts.isNewExpression(current) && calleeName(current.expression) === 'Date') {
-      // `new Date` без скобок аргументов не имеет вовсе, отсюда `?? []`.
+      // `new Date` without parentheses has no arguments at all, hence `?? []`.
       const [argument] = current.arguments ?? [];
       if (current.arguments?.length === 1 && argument !== undefined) {
         return isReading(argument);
@@ -204,14 +204,14 @@ export function findWallClockIntervals(parsed: ParsedSource): WallClockInterval[
       const kind = current.operatorToken.kind;
       if (kind === ts.SyntaxKind.PlusToken) {
         const [left, right] = [isReading(current.left), isReading(current.right)];
-        // Начало отсчёта плюс показание `performance.now()` — абсолютный момент.
+        // A time origin plus a `performance.now()` reading is an absolute moment.
         const origin = [current.left, current.right].some(
           (side) => calleeName(unwrap(side)) === 'performance.timeOrigin',
         );
         return left !== right || (left && right && origin);
       }
       if (kind === ts.SyntaxKind.MinusToken) {
-        // Показание минус показание — длительность, а не момент.
+        // A reading minus a reading is a duration, not a moment.
         return isReading(current.left) && !isReading(current.right);
       }
     }
@@ -234,7 +234,7 @@ export function findWallClockIntervals(parsed: ParsedSource): WallClockInterval[
       : undefined;
   };
 
-  /** Запись или список записей `performance.getEntries*()` (с выборкой элемента). */
+  /** An entry or a list of entries of `performance.getEntries*()` (with element selection). */
   const isPerformanceEntry = (node: TS.Expression): boolean => {
     const current = unwrap(node);
     if (ts.isIdentifier(current)) {
@@ -321,7 +321,7 @@ export function findWallClockIntervals(parsed: ParsedSource): WallClockInterval[
     }
   }
 
-  // Показания транзитивны: `const copy = started` — тоже показание.
+  // Readings are transitive: `const copy = started` is a reading too.
   let grew = true;
   while (grew) {
     grew = false;
@@ -341,7 +341,7 @@ export function findWallClockIntervals(parsed: ParsedSource): WallClockInterval[
     }
   }
 
-  // Аргумент `expect(…)` у цепочки `.not` / `.resolves` / `.rejects` перед матчером.
+  // The `expect(…)` argument of a `.not` / `.resolves` / `.rejects` chain before the matcher.
   const expectedValue = (receiver: TS.Expression): TS.Expression | undefined => {
     let current = receiver;
     while (
@@ -367,8 +367,8 @@ export function findWallClockIntervals(parsed: ParsedSource): WallClockInterval[
       !(ts.isCallExpression(node.parent) && node.parent.expression === node) &&
       isPerformanceEntry(node.expression)
     ) {
-      // Длительность записи, измеренной раньше: сам замер (`performance.measure`)
-      // мог быть и в другом файле, а сравнивается его результат здесь.
+      // The duration of an entry measured earlier: the measurement itself (`performance.measure`)
+      // could be in another file, while its result is compared here.
       return true;
     }
     if (!ts.isCallExpression(node)) {
@@ -376,7 +376,7 @@ export function findWallClockIntervals(parsed: ParsedSource): WallClockInterval[
     }
     const callee = calleeName(node.expression);
     if (callee === 'process.hrtime') {
-      // `process.hrtime(начало)` возвращает разность — это замер сам по себе.
+      // `process.hrtime(start)` returns a difference: that is a measurement by itself.
       return node.arguments.length > 0;
     }
     if (callee === 'performance.measure' || callee === 'console.timeEnd' || callee === 'console.timeLog') {
@@ -394,8 +394,8 @@ export function findWallClockIntervals(parsed: ParsedSource): WallClockInterval[
       return other !== undefined && isReading(node.expression.expression) && isReading(other);
     }
     if (ts.isIdentifier(node.expression) && clockFunctions.has(node.expression.text)) {
-      // `elapsedSince(started)`: функция читает часы и получает показание
-      // аргументом — та же разность, спрятанная за помощником.
+      // `elapsedSince(started)`: the function reads the clock and receives a reading
+      // as an argument: the same difference hidden behind a helper.
       return node.arguments.some((argument) => isReading(argument));
     }
     if (ts.isPropertyAccessExpression(node.expression) && comparisonMatchers.has(node.expression.name.text)) {

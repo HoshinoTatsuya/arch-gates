@@ -4,11 +4,11 @@ import { ts } from '../ast/typescript-api';
 import type { ParsedSource } from '../types/parsed-source.type';
 
 /**
- * Значение числовой константы модуля по AST: `const LOCK_MS = 3 * 60_000`,
- * ссылки на другие константы того же файла, член объекта-константы
- * (`TIMEOUTS.lock`), `as const`/скобки/унарный минус, `+ - * / %`.
- * Подстановка, вызов, импорт — не вычисляется: `null` с причиной. Гейт,
- * который «не вычислил» и промолчал, отвечал бы про значение, которого не видел.
+ * The value of a numeric module constant from the AST: `const LOCK_MS = 3 * 60_000`,
+ * references to other constants of the same file, a member of a constant object
+ * (`TIMEOUTS.lock`), `as const`/parentheses/unary minus, `+ - * / %`.
+ * A substitution, a call, an import are not evaluated: `null` with a reason. A gate
+ * that "did not evaluate" and stayed silent would answer about a value it did not see.
  */
 export function evaluateConstant(
   parsed: ParsedSource,
@@ -68,24 +68,24 @@ export function evaluateConstant(
         case ts.SyntaxKind.PercentToken:
           return left % right;
         default:
-          return `оператор ${current.operatorToken.getText(source)} не вычисляется`;
+          return `operator ${current.operatorToken.getText(source)} is not evaluated`;
       }
     }
     if (ts.isIdentifier(current) || ts.isPropertyAccessExpression(current)) {
       return resolve(current.getText(source));
     }
-    return `«${current.getText(source)}» не вычисляется`;
+    return `"${current.getText(source)}" is not evaluated`;
   };
   const resolve = (name: string): number | string => {
     if (visiting.has(name)) {
-      return `цикл ссылок через ${name}`;
+      return `reference cycle through ${name}`;
     }
     const [head = '', ...members] = name.split('.');
     let node = declarations.get(head);
     for (const member of members) {
       const object = node === undefined ? undefined : unwrap(node);
       if (object === undefined || !ts.isObjectLiteralExpression(object)) {
-        return `${name}: не константа-объект этого файла`;
+        return `${name}: not a constant object of this file`;
       }
       const property = object.properties.find(
         (candidate): candidate is TS.PropertyAssignment =>
@@ -96,7 +96,7 @@ export function evaluateConstant(
       node = property?.initializer;
     }
     if (node === undefined) {
-      return `${name}: константы в ${path} нет`;
+      return `${name}: no constant in ${path}`;
     }
     visiting.add(name);
     try {
@@ -108,5 +108,5 @@ export function evaluateConstant(
   const result = resolve(name);
   return typeof result === 'number' && Number.isFinite(result)
     ? { value: result }
-    : { value: null, reason: typeof result === 'string' ? result : `${name}: не конечное число` };
+    : { value: null, reason: typeof result === 'string' ? result : `${name}: not a finite number` };
 }

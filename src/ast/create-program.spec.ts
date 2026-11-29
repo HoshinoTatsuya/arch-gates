@@ -9,7 +9,7 @@ import { fixtureProject } from '../testing/fixture-project';
 import { asTsProgram } from './as-ts-program';
 import { createProgram as createTypeProgram } from './create-program';
 
-/** Программа компилятора пакета: спека читает её методы, которых нет в публичном `TypeProgram`. */
+/** A program of the package compiler: the spec reads its methods that the public `TypeProgram` lacks. */
 const createProgram = (...args: Parameters<typeof createTypeProgram>) =>
   asTsProgram(createTypeProgram(...args));
 
@@ -20,12 +20,12 @@ const TSCONFIG = JSON.stringify({
 
 describe('createProgram', () => {
   /**
-   * Windows: путь от корня, собранный `join`'ом, идёт с `\`, а компилятор
-   * называет файлы через `/`. Ключ в форме ОС не находился — контрольный
-   * пример «не попадал в программу», а соседний виртуальный файл не резолвился.
+   * Windows: a path from the root assembled by `join` comes with `\`, while the compiler
+   * names files with `/`. A key in the OS form was not found: the control
+   * example "did not get into the program", and the neighbouring virtual file did not resolve.
    */
-  it('виртуальные файлы с путями в форме Windows: найдены, соседний импорт резолвится', () => {
-    // Контрольный пример строит URL — нужна lib dom, как у проектов с ним.
+  it('virtual files with Windows-style paths: found, the neighbouring import resolves', () => {
+    // The control example builds a URL: it needs lib dom, like projects that have one.
     const project = fixtureProject({
       'tsconfig.build.json': TSCONFIG.replace('es2022"]', 'es2022", "dom"]'),
       'src/a.ts': 'export const a = 1;\n',
@@ -53,7 +53,7 @@ describe('createProgram', () => {
     }
   });
 
-  describe('кэш процесса по корню и tsconfig', () => {
+  describe('process cache by root and tsconfig', () => {
     const project = fixtureProject({
       'tsconfig.build.json': TSCONFIG,
       'src/a.ts': 'export const a = 1;\n',
@@ -62,17 +62,17 @@ describe('createProgram', () => {
     const config = { root: project.root };
     const file = (path: string, text: string, secondsAgo = 0): void => {
       writeFileSync(join(project.root, path), text);
-      // Отметка времени сдвигается явно: два изменения подряд в одну
-      // миллисекунду неотличимы по mtime, а размер мог совпасть.
+      // The timestamp is moved explicitly: two changes in a row within one
+      // millisecond are indistinguishable by mtime, and the size could match.
       const at = new Date(Date.UTC(2026, 0, 1) + secondsAgo * 1000);
       utimesSync(join(project.root, path), at, at);
     };
 
-    it('та же программа, пока ничего не менялось', () => {
+    it('the same program while nothing changed', () => {
       expect(createProgram(config)).toBe(createProgram(config));
     });
 
-    it('изменённый файл — новая программа с новым текстом', () => {
+    it('a changed file gives a new program with the new text', () => {
       const before = createProgram(config);
       file('src/a.ts', 'export const a = 22;\n', 7);
       const after = createProgram(config);
@@ -80,7 +80,7 @@ describe('createProgram', () => {
       expect(after.getSourceFile(`${project.root}/src/a.ts`)?.text).toBe('export const a = 22;\n');
     });
 
-    it('новый корневой файл — новая программа', () => {
+    it('a new root file gives a new program', () => {
       const before = createProgram(config);
       file('src/b.ts', 'export const b = 1;\n', 9);
       const after = createProgram(config);
@@ -88,12 +88,12 @@ describe('createProgram', () => {
       expect(after.getSourceFile(`${project.root}/src/b.ts`)).toBeDefined();
     });
 
-    it('другой tsconfig того же корня — своя программа', () => {
+    it('another tsconfig of the same root gets its own program', () => {
       file('tsconfig.other.json', TSCONFIG.replace('es2022"]', 'es2022", "dom"]'), 11);
       expect(createProgram(config, 'tsconfig.other.json')).not.toBe(createProgram(config));
     });
 
-    it('программа с виртуальным файлом берёт разобранные lib у программы дерева', () => {
+    it('a program with a virtual file takes the parsed libs from the tree program', () => {
       const tree = createProgram(config);
       const virtual = createProgram(config, 'tsconfig.build.json', new Map([['src/v.ts', 'export {};\n']]));
       const lib = tree.getSourceFiles().find((sourceFile) => tree.isSourceFileDefaultLibrary(sourceFile));
@@ -102,8 +102,8 @@ describe('createProgram', () => {
       expect(virtual).not.toBe(tree);
     });
 
-    /** Аудит 15.11.2026: 4 программы по ~0.9 ГБ в одном воркере; потолок — одна. */
-    it('кэш держит одну программу: программа другого корня вытесняет прежнюю', () => {
+    /** Audit of 15.11.2026: 4 programs of ~0.9 GB in one worker; the ceiling is one. */
+    it('the cache holds one program: a program of another root evicts the previous one', () => {
       const first = createProgram(config);
       expect(createProgram(config)).toBe(first);
       const others = [1].map(() => fixtureProject({ 'tsconfig.build.json': TSCONFIG, 'src/x.ts': '' }));

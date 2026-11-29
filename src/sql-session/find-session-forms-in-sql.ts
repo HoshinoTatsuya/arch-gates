@@ -8,17 +8,17 @@ import { SQL_HOLE } from './sql-hole.constant';
 import { unquoteSqlIdentifiers } from './unquote-sql-identifiers';
 
 /**
- * Сессионное состояние в тексте SQL (класс — `SESSION_SQL_FORMS`). Текст
- * делится на операторы тем же разбором, что миграции (`splitSqlStatements`):
- * комментарии и содержимое строк в суд не попадают (`SELECT '--'; SET …` не
- * прячет SET, `SELECT 'SET x'` — не настройка). Тела DO и функций судятся как
- * код (и `EXECUTE` строки или `format(…)` в них — как SQL), тела-данные
- * (`SELECT $$…$$`) — нет. Подстановка — `SQL_HOLE`.
+ * Session state in SQL text (the class is `SESSION_SQL_FORMS`). The text
+ * is split into statements by the same parser as migrations (`splitSqlStatements`):
+ * comments and the content of strings do not get judged (`SELECT '--'; SET …` does not
+ * hide the SET, `SELECT 'SET x'` is not a setting). The bodies of DO and functions are judged as
+ * code (and `EXECUTE` of a string or of `format(…)` in them as SQL), data bodies
+ * (`SELECT $$…$$`) are not. A substitution is `SQL_HOLE`.
  *
- * Текст, который не разобрался, — находка «не разобрано», если хоть одно его
- * прочтение несёт форму класса (`permissiveSessionForm`); проза с апострофом —
- * нет. `EXECUTE` в теле без строки (`EXECUTE s`) — «не разобрано»: что
- * исполнится, гейт не видит.
+ * Text that did not parse is a "not parsed" finding if at least one of its
+ * readings carries a form of the class (`permissiveSessionForm`); prose with an apostrophe
+ * is not. `EXECUTE` in a body without a string (`EXECUTE s`) is "not parsed": the gate does not see what
+ * gets executed.
  */
 export function findSessionFormsInSql(sql: string): SessionSqlFinding[] {
   const findings: SessionSqlFinding[] = [];
@@ -30,7 +30,7 @@ export function findSessionFormsInSql(sql: string): SessionSqlFinding[] {
       findings.push({ form, text: shown(text), offset });
     }
   };
-  /** Содержимое строки, которой в коде стоит `''` на позиции `at`. */
+  /** The content of the string that stands as `''` in the code at position `at`. */
   const literalAt = (code: string, literals: readonly string[], at: number): string | undefined =>
     literals[code.slice(0, at).split("''").length - 1];
 
@@ -42,7 +42,7 @@ export function findSessionFormsInSql(sql: string): SessionSqlFinding[] {
       const candidate = permissiveSessionForm(text);
       if (candidate !== undefined) {
         push(
-          `не разобрано (${(error as Error).message}), похоже на «${candidate.form}»`,
+          `not parsed (${(error as Error).message}), looks like "${candidate.form}"`,
           candidate.text,
           outer ?? 0,
         );
@@ -65,7 +65,7 @@ export function findSessionFormsInSql(sql: string): SessionSqlFinding[] {
         const args = sqlCallArguments(code, match.index + match[0].length - 1);
         const isLocal = args?.length === 3 ? args[2] : undefined;
         if (isLocal === undefined) {
-          push(`не разобрано: вызов set_config`, statement.text, at);
+          push(`not parsed: a set_config call`, statement.text, at);
           continue;
         }
         const proven =
@@ -128,7 +128,11 @@ export function findSessionFormsInSql(sql: string): SessionSqlFinding[] {
           if (seen) {
             visit(dynamic, at, false);
           } else {
-            push('не разобрано: EXECUTE без строки — что исполнится, не видно', statement.text, at);
+            push(
+              'not parsed: EXECUTE without a string — what gets executed is not visible',
+              statement.text,
+              at,
+            );
           }
         }
       }

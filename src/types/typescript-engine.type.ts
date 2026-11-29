@@ -1,8 +1,8 @@
 /**
- * Компилятор, которым пакет разбирает исходники (`typescriptEngine()`):
- * `typescript` — компилятор проекта, если у него есть JS API (5.9, 6.x);
- * `@typescript/typescript6` — API 6.x для проекта на TypeScript 7+, где
- * главный вход `typescript` JS API компилятора не содержит.
+ * The compiler with which the package parses sources (`typescriptEngine()`):
+ * `typescript` is the project's compiler if it has a JS API (5.9, 6.x);
+ * `@typescript/typescript6` is the 6.x API for a project on TypeScript 7+, where
+ * the main entry `typescript` does not contain the compiler JS API.
  */
 export interface TypescriptEngine {
   readonly module: 'typescript' | '@typescript/typescript6';

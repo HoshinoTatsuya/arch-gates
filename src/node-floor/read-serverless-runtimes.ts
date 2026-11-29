@@ -2,14 +2,14 @@ import type { Pin } from './types/pin.type';
 import type { Reading } from './types/reading.type';
 
 /**
- * Среда исполнения Node у функций без образа: `serverless.yml` (`runtime:
- * nodejs18.x`), шаблоны SAM/CloudFormation (`Runtime: nodejs18.x`), Terraform
+ * The Node runtime of functions without an image: `serverless.yml` (`runtime:
+ * nodejs18.x`), SAM/CloudFormation templates (`Runtime: nodejs18.x`), Terraform
  * (`runtime = "nodejs18.x"`), Yandex Cloud Functions (`runtime: nodejs18`).
- * Читается текстом, а не как YAML: у CloudFormation свои теги (`!Ref`), у
- * Terraform — HCL. Среда `nodejs` без мажора и подстановка (`${var.runtime}`,
- * `${self:custom.runtime}`) — нарушение: какой Node поедет, из файла не видно.
- * До 0.10 этих видов у гейта не было вовсе: функция на Node 18 проходила
- * «закрепления не ниже пола».
+ * It is read as text, not as YAML: CloudFormation has its own tags (`!Ref`),
+ * Terraform is HCL. A `nodejs` runtime without a major and a substitution (`${var.runtime}`,
+ * `${self:custom.runtime}`) are a violation: which Node ships is not visible from the file.
+ * Before 0.10 the gate did not have these kinds at all: a function on Node 18 passed as
+ * "pins not below the floor".
  */
 export function readServerlessRuntimes(paths: readonly string[], read: (path: string) => string): Reading {
   const pins: Pin[] = [];
@@ -22,12 +22,16 @@ export function readServerlessRuntimes(paths: readonly string[], read: (path: st
       const node = /^nodejs(\d+)?(?:\.x)?$/i.exec(value);
       if (node !== null) {
         if (node[1] === undefined) {
-          problems.push(`${path}: среда «${value}» без мажора — версию Node не определить`);
+          problems.push(
+            `${path}: runtime "${value}" without a major — the Node version cannot be determined`,
+          );
         } else {
           pins.push({ at: `${path}: runtime ${value}`, major: Number(node[1]) });
         }
       } else if (/[$]|\{\{/.test(value)) {
-        problems.push(`${path}: среда задана подстановкой «${value}» — версию Node не определить`);
+        problems.push(
+          `${path}: runtime set by a substitution "${value}" — the Node version cannot be determined`,
+        );
       }
     }
   }

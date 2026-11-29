@@ -3,11 +3,11 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 /**
- * Файлы, изменённые относительно `base` (`origin/main`): коммиты ветки
- * (`base...HEAD`), правки рабочего дерева и индекса, новые неигнорируемые
- * файлы. Только существующие на диске: удалённый файл git перечисляет, а
- * судить в нём нечего. Режим хука «только изменённое»; ссылки `base` нет —
- * отказ, а не пустой список (пустой означал бы «судить нечего»).
+ * Files changed relative to `base` (`origin/main`): the branch commits
+ * (`base...HEAD`), edits of the working tree and the index, new non-ignored
+ * files. Only those existing on disk: git lists a deleted file, but
+ * there is nothing to judge in it. The hook's "changed only" mode; no `base` ref is a
+ * refusal, not an empty list (an empty one would mean "nothing to judge").
  */
 export function changedFiles(root: string, base: string): string[] {
   const git = (...args: string[]): string[] =>

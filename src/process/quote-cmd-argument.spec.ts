@@ -1,33 +1,33 @@
 import { quoteCmdArgument } from './quote-cmd-argument';
 
 /**
- * Ожидаемые строки выведены руками из правил cmd.exe (фаза 2 снимает `^` вне
- * кавычек) и MSVCRT (обратные слэши перед кавычкой удваиваются): обёртка `.cmd`
- * разбирает строку дважды, поэтому каждый `^`/метасимвол экранирован дважды.
- * Что строки действительно доходят до программы буквально, проверяет модель
- * cmd.exe в спеке `buildCmdInvocation`.
+ * The expected strings are derived by hand from the rules of cmd.exe (phase 2 removes `^` outside
+ * quotes) and MSVCRT (backslashes before a quote are doubled): a `.cmd` wrapper
+ * parses the line twice, so each `^`/metacharacter is escaped twice.
+ * That the strings really arrive at the program literally is checked by the cmd.exe model
+ * in the `buildCmdInvocation` spec.
  */
-describe('quoteCmdArgument: аргумент для cmd.exe /d /s /c и обёртки .cmd', () => {
+describe('quoteCmdArgument: an argument for cmd.exe /d /s /c and a .cmd wrapper', () => {
   it.each([
     ['plain', '^^^"plain^^^"'],
     ['a b', '^^^"a^^^ b^^^"'],
-    // %VAR% раскрылся бы и в кавычках: `^` разрывает имя переменной.
+    // %VAR% would be expanded even in quotes: `^` breaks the variable name.
     ['%PATH%', '^^^"^^^%PATH^^^%^^^"'],
     ['!x!', '^^^"^^^!x^^^!^^^"'],
     ['a&b|c', '^^^"a^^^&b^^^|c^^^"'],
     ['x^y', '^^^"x^^^^y^^^"'],
-    // Кавычка внутри: обратные слэши перед ней удваиваются, сама — \".
+    // A quote inside: the backslashes before it are doubled, the quote itself becomes \".
     ['say "hi"', '^^^"say^^^ \\^^^"hi\\^^^"^^^"'],
-    // Хвостовые обратные слэши удваиваются: иначе экранировали бы закрывающую кавычку.
+    // Trailing backslashes are doubled: otherwise they would escape the closing quote.
     ['dir\\', '^^^"dir\\\\^^^"'],
     ['', '^^^"^^^"'],
   ])('%j → %s', (arg, quoted) => {
     expect(quoteCmdArgument(arg)).toBe(quoted);
   });
 
-  it('перевод строки и NUL в командной строке cmd.exe не выразить — отказ', () => {
-    expect(() => quoteCmdArgument('a\nb')).toThrow(/перевод/);
-    expect(() => quoteCmdArgument('a\rb')).toThrow(/перевод/);
-    expect(() => quoteCmdArgument('a\0b')).toThrow(/перевод/);
+  it('a line break and NUL cannot be expressed in a cmd.exe command line — a refusal', () => {
+    expect(() => quoteCmdArgument('a\nb')).toThrow(/line break/);
+    expect(() => quoteCmdArgument('a\rb')).toThrow(/line break/);
+    expect(() => quoteCmdArgument('a\0b')).toThrow(/line break/);
   });
 });

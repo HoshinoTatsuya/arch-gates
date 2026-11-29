@@ -1,10 +1,10 @@
 import type { ShellWord } from './types/shell-word.type';
 
 /**
- * Имя программы по слову на месте команды: последний сегмент пути без
- * расширения запуска (`node_modules/.bin/jest` → `jest`, `jest.cmd` → `jest`,
- * `"${BIN}/jest-groups"` → `jest-groups`). Подстановка в самом имени (`$J`,
- * `"$@"`, `${X}-groups`) — `null`: программа из текста не определяется.
+ * The program name from the word in command position: the last path segment without
+ * the launch extension (`node_modules/.bin/jest` → `jest`, `jest.cmd` → `jest`,
+ * `"${BIN}/jest-groups"` → `jest-groups`). A substitution in the name itself (`$J`,
+ * `"$@"`, `${X}-groups`) gives `null`: the program cannot be determined from the text.
  */
 export const programNameOf = (word: ShellWord): string | null => {
   let tail = '';

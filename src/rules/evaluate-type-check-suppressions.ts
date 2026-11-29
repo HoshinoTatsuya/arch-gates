@@ -8,21 +8,21 @@ import { findSuppressionLines } from '../typecheck/find-suppression-lines';
 import type { ArchConfig } from '../types/arch-config.type';
 
 /**
- * Директивы ts-nocheck / ts-ignore (с префиксом @) в файлах, которые компилятор берёт в проверку по
- * каждой из конфигураций. Одна директива обнуляла strict-храповик и зону
- * (найдено ревью): typecheck, lint и гейты оставались зелёными.
+ * The ts-nocheck / ts-ignore directives (with the @ prefix) in files that the compiler takes into checking by
+ * each of the configurations. One directive zeroed the strict ratchet and the zone
+ * (found by a review): typecheck, lint and the gates stayed green.
  *
- * Выборка — корневые файлы конфигурации (`fileNames` разбора tsconfig), а не
- * все файлы программы: `.d.ts` зависимостей сюда не попадают (шаблоны
- * include компилятор не пускает в node_modules).
+ * The sample is the root files of the configuration (`fileNames` of the tsconfig parse), not
+ * all files of the program: the `.d.ts` of dependencies do not get here (the compiler does not let
+ * include patterns into node_modules).
  *
- * Покрытие (`uncovered`): исходник под каталогами исходников
- * (`listSourceFiles`), которого не берёт НИ ОДНА конфигурация, — то же
- * подавление, только на каталог: `exclude: ["src/legacy"]` в tsconfig
- * выключает проверку типов надёжнее директивы и мимо неё. Допущение —
- * `allowUnchecked: {путь или каталог: причина}` (причина не короче
- * `minReasonLength`, по умолчанию 30); запись, которой нечего прятать, —
- * устаревшая.
+ * Coverage (`uncovered`): a source under the source directories
+ * (`listSourceFiles`) that NO configuration takes is the same
+ * suppression, only for a directory: `exclude: ["src/legacy"]` in tsconfig
+ * turns off type checking more reliably than a directive and bypassing it. An allowance is
+ * `allowUnchecked: {path or directory: reason}` (the reason is not shorter than
+ * `minReasonLength`, 30 by default); an entry with nothing to hide is
+ * stale.
  */
 export function evaluateTypeCheckSuppressions(
   config: ArchConfig,
@@ -43,18 +43,18 @@ export function evaluateTypeCheckSuppressions(
     tsconfigs.map((tsconfig) => [tsconfig, filesOfTsconfig(config, tsconfig)]),
   );
   const files = [...new Set(Object.values(filesByConfig).flat())].filter((file) => !exclude(file)).sort();
-  // Файл, который конфигурация называет, а прочитать нельзя (`files` с
-  // отсутствующим путём, удалён между разбором конфигурации и чтением), —
-  // нарушение «не прочитан», а не исключение, роняющее гейт стеком, и не
-  // пропуск: «не смотрели» не равно «директив нет».
+  // A file that the configuration names but that cannot be read (`files` with
+  // a missing path, deleted between parsing the configuration and reading) is
+  // a "not read" violation, not an exception that brings the gate down with a stack, and not
+  // a skip: "did not look" does not equal "no directives".
   const violations = files.flatMap((file) => {
     let text: string;
     try {
       text = readFileSync(join(config.root, file), 'utf8');
     } catch (error) {
       const code =
-        typeof error === 'object' && error !== null && 'code' in error ? String(error.code) : 'ошибка';
-      return [`${file}: файл проверки типов не прочитан (${code})`];
+        typeof error === 'object' && error !== null && 'code' in error ? String(error.code) : 'error';
+      return [`${file}: type-check file not read (${code})`];
     }
     return findSuppressionLines(text).map((line) => `${file}:${line}`);
   });

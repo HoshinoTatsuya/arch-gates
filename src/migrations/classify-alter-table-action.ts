@@ -5,37 +5,37 @@ import { sqlObjectName } from './sql-object-name';
 import { unnamedConstraintObject } from './unnamed-constraint-object';
 
 /**
- * Одно действие `ALTER TABLE <таблица> …` (действия одного оператора делятся
- * запятыми верхнего уровня).
+ * One action of `ALTER TABLE <table> …` (the actions of one statement are separated
+ * by top-level commas).
  *
- * Порядок проверок важен: `ADD CONSTRAINT` раньше `ADD [COLUMN]`, `DROP
- * CONSTRAINT` раньше `DROP [COLUMN]` — иначе ключевое слово прочиталось бы
- * именем колонки. Незнакомое действие — `unclassified`, а не «безопасно».
+ * The order of checks matters: `ADD CONSTRAINT` before `ADD [COLUMN]`, `DROP
+ * CONSTRAINT` before `DROP [COLUMN]`, otherwise the keyword would be read as
+ * a column name. An unknown action is `unclassified`, not "safe".
  *
- * `createdInMigration` — таблица создана раньше в этой же миграции: её не
- * видит ни одна другая сессия, и ограничение на ней ничего не сужает.
- * Ограничение на СУЩЕСТВУЮЩЕЙ таблице — находка `ADD CONSTRAINT`: CHECK
- * (`col IS NOT NULL` — то же сужение, что SET NOT NULL), UNIQUE, PRIMARY KEY
- * и FOREIGN KEY начинают отвергать вставки прежней версии приложения. NOT
- * VALID этого не меняет: он не проверяет строки, которые уже лежат, а новые
- * проверяет сразу. Считать любое ADD CONSTRAINT аддитивным — дыра: вердикт
- * строгий.
+ * `createdInMigration`: the table was created earlier in the same migration: no
+ * other session sees it, and a constraint on it narrows nothing.
+ * A constraint on an EXISTING table is an `ADD CONSTRAINT` finding: CHECK
+ * (`col IS NOT NULL` is the same narrowing as SET NOT NULL), UNIQUE, PRIMARY KEY
+ * and FOREIGN KEY start rejecting inserts of the previous app version. NOT
+ * VALID does not change that: it does not check rows already stored, while new ones
+ * are checked at once. Treating any ADD CONSTRAINT as additive is a hole: the verdict
+ * is strict.
  *
- * Безымянное ограничение называется видом и тем, на что наложено
- * (unnamedConstraintObject): `t.unique(a)`, `t.check(<выражение>)`,
+ * An unnamed constraint is named by its kind and what it is applied to
+ * (unnamedConstraintObject): `t.unique(a)`, `t.check(<expression>)`,
  * `t.primary_key`.
  *
- * `ADD [CONSTRAINT …] PRIMARY KEY USING INDEX i` — тоже находка, хотя
- * уникальность уже держит индекс: колонки ключа становятся NOT NULL (то же
- * сужение, что SET NOT NULL, с проверкой всей таблицы, если колонки допускали
- * NULL), и всё это под ACCESS EXCLUSIVE.
+ * `ADD [CONSTRAINT …] PRIMARY KEY USING INDEX i` is a finding too, although
+ * the index already holds uniqueness: the key columns become NOT NULL (the same
+ * narrowing as SET NOT NULL, with a check of the whole table if the columns allowed
+ * NULL), and all of it under ACCESS EXCLUSIVE.
  *
- * Ограничение в определении новой колонки (`ADD COLUMN c uuid REFERENCES u(id)`,
- * `… UNIQUE`, `… CHECK (…)`, `… PRIMARY KEY`) на существующей таблице — та же
- * находка `ADD CONSTRAINT`: UNIQUE и PRIMARY KEY строят индекс по всей таблице
- * под ACCESS EXCLUSIVE, внешний ключ берёт блокировку и на таблицу, на которую
- * ссылается, а с DEFAULT проверка ложится на каждую существующую строку и на
- * вставки прежней версии, о колонке не знающей.
+ * A constraint in the definition of a new column (`ADD COLUMN c uuid REFERENCES u(id)`,
+ * `… UNIQUE`, `… CHECK (…)`, `… PRIMARY KEY`) on an existing table is the same
+ * `ADD CONSTRAINT` finding: UNIQUE and PRIMARY KEY build an index over the whole table
+ * under ACCESS EXCLUSIVE, a foreign key also locks the table it
+ * references, and with a DEFAULT the check falls on every existing row and on
+ * inserts of the previous version, which does not know about the column.
  */
 export function classifyAlterTableAction(
   table: string,
@@ -61,23 +61,23 @@ export function classifyAlterTableAction(
         ? unnamedConstraintObject(table, addConstraint[2] ?? '', addConstraint[3] ?? '')
         : member(addConstraint[1]);
     return object === null
-      ? { kind: 'unclassified', reason: `ADD CONSTRAINT: ограничение не разобрано — «${action}»` }
+      ? { kind: 'unclassified', reason: `ADD CONSTRAINT: constraint is not parsed — "${action}"` }
       : { kind: 'classified', findings: [{ operation: 'ADD CONSTRAINT', object }] };
   }
 
   if (
     test(String.raw`ALTER (?:COLUMN )?${ident} (?:DROP NOT NULL|SET DEFAULT .+)`) ||
-    // Проверка ограничения, добавленного NOT VALID: сужение уже случилось при
-    // ADD (находка там), VALIDATE только читает лежащие строки под SHARE UPDATE
-    // EXCLUSIVE — чтение и запись прежней версии идут, а строка-нарушитель
-    // роняет миграцию громко. Держит VALIDATE только при ADD в той же
-    // транзакции — а это уже находка ADD CONSTRAINT с причиной.
+    // Validating a constraint added NOT VALID: the narrowing already happened at
+    // ADD (the finding is there), VALIDATE only reads the stored rows under SHARE UPDATE
+    // EXCLUSIVE: reads and writes of the previous version go on, and an offending row
+    // fails the migration loudly. VALIDATE holds only with ADD in the same
+    // transaction, and that is already an ADD CONSTRAINT finding with a reason.
     test(String.raw`VALIDATE CONSTRAINT ${ident}`) ||
-    // Пороги автовакуума таблицы: когда запускать
-    // вакуум, а не схема и не данные (SHARE UPDATE EXCLUSIVE, чтение и запись
-    // идут). Прочие параметры хранения (fillfactor и т. п.) остаются
-    // незнакомыми, как и autovacuum_enabled: `= 0` той же числовой формы
-    // выключает вакуум таблицы.
+    // Autovacuum thresholds of a table: when to run
+    // vacuum, not the schema and not the data (SHARE UPDATE EXCLUSIVE, reads and writes
+    // go on). Other storage parameters (fillfactor etc.) stay
+    // unknown, as does autovacuum_enabled: `= 0` of the same numeric form
+    // switches off vacuum of the table.
     test(
       String.raw`SET ?\((?:autovacuum_(?!enabled\b)[a-z_]+ ?= ?[0-9.]+)(?:, ?autovacuum_(?!enabled\b)[a-z_]+ ?= ?[0-9.]+)*\)`,
     )
@@ -93,10 +93,10 @@ export function classifyAlterTableAction(
   if (addColumn !== null) {
     const column = member(addColumn[1]);
     if (column === null) {
-      return { kind: 'unclassified', reason: `ADD COLUMN: колонка не разобрана — «${action}»` };
+      return { kind: 'unclassified', reason: `ADD COLUMN: column is not parsed — "${action}"` };
     }
-    // Колонка без значения по умолчанию и с NOT NULL ломает вставки прежней
-    // версии, которая о колонке не знает.
+    // A column without a default value and with NOT NULL breaks inserts of the previous
+    // version, which does not know about the column.
     const definition = addColumn[2] ?? '';
     const notNull = /\bNOT NULL\b|\bPRIMARY KEY\b/i.test(definition);
     const filled = /\bDEFAULT\b|\bGENERATED\b/i.test(definition);
@@ -121,7 +121,7 @@ export function classifyAlterTableAction(
             )
           : member(match[1]);
       if (object === null) {
-        return { kind: 'unclassified', reason: `ADD COLUMN: ограничение не разобрано — «${action}»` };
+        return { kind: 'unclassified', reason: `ADD COLUMN: constraint is not parsed — "${action}"` };
       }
       findings.push({ operation: 'ADD CONSTRAINT', object });
     }
@@ -142,10 +142,13 @@ export function classifyAlterTableAction(
     if (match !== null) {
       const object = member(match[1]);
       return object === null
-        ? { kind: 'unclassified', reason: `${operation}: объект не разобран — «${action}»` }
+        ? { kind: 'unclassified', reason: `${operation}: object is not parsed — "${action}"` }
         : { kind: 'classified', findings: [{ operation, object }] };
     }
   }
 
-  return { kind: 'unclassified', reason: `ALTER TABLE ${table}: действие не известно гейту — «${action}»` };
+  return {
+    kind: 'unclassified',
+    reason: `ALTER TABLE ${table}: action is unknown to the gate — "${action}"`,
+  };
 }

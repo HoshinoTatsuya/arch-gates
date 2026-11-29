@@ -6,11 +6,11 @@ import { fixtureProject } from '../testing/fixture-project';
 import { listSourceFiles } from './list-source-files';
 
 /**
- * Расширения исходников (0.5.0): `.tsx`, `.mts`, `.cts` до этого выпадали из
- * выборки всех гейтов молча. В фикстуре рядом — то, что выборке НЕ принадлежит
- * (файлы объявлений всех видов, `.js`), иначе снятие фильтра не краснело бы.
+ * Source extensions (0.5.0): `.tsx`, `.mts`, `.cts` used to drop out of
+ * the sample of all gates silently. The fixture holds next to them what does NOT belong to the sample
+ * (declaration files of all kinds, `.js`), otherwise removing the filter would not go red.
  */
-describe('исходники TypeScript всех расширений', () => {
+describe('TypeScript sources of all extensions', () => {
   const project = fixtureProject({
     'src/a.ts': 'export const a = 1;\n',
     'src/view.tsx': 'export const A = (): unknown => <div>{1}</div>;\nexport const B = 2;\n',
@@ -27,7 +27,7 @@ describe('исходники TypeScript всех расширений', () => {
   afterAll(() => project.cleanup());
   const config = { root: project.root };
 
-  it('выборка: .ts, .tsx, .mts, .cts; без файлов объявлений и .js', () => {
+  it('sample: .ts, .tsx, .mts, .cts; without declaration files and .js', () => {
     expect(listSourceFiles(config)).toEqual([
       'src/a.ts',
       'src/button.spec.tsx',
@@ -38,7 +38,7 @@ describe('исходники TypeScript всех расширений', () => {
     ]);
   });
 
-  it('спека любого расширения — спека, а не рабочий код', () => {
+  it('a spec of any extension is a spec, not production code', () => {
     for (const file of ['src/button.spec.tsx', 'src/esm.test.mts', 'src/x.e2e-spec.cts', 'src/y.spec.ts']) {
       expect({ file, spec: isSpecFile(file), production: isProductionFile(file) }).toEqual({
         file,
@@ -50,7 +50,7 @@ describe('исходники TypeScript всех расширений', () => {
     expect(isSpecFile('src/spec.tsx.bak')).toBe(false);
   });
 
-  it('.tsx разбирается как TSX: гейты видят его сущности и спеки', () => {
+  it('.tsx is parsed as TSX: the gates see its entities and specs', () => {
     const declarations = evaluateOneDeclarationPerFile(config, {});
     expect(declarations.actual).toEqual({ 'src/view.tsx': 2 });
     const clock = evaluateWallClockInSpecs(config, {});
@@ -59,7 +59,7 @@ describe('исходники TypeScript всех расширений', () => {
   });
 
   it.each(['jest.config.mts', 'jest.config.cts'])(
-    'конфигурация jest %s судится по потолку воркеров',
+    'jest configuration %s is judged by the worker ceiling',
     (name) => {
       const jest = fixtureProject({
         'package.json': JSON.stringify({ scripts: { test: 'jest-groups -- jest' } }),
@@ -67,7 +67,7 @@ describe('исходники TypeScript всех расширений', () => {
       });
       try {
         expect(evaluateTestsRunInGroups({ root: jest.root }, { hooks: [] }).violations).toEqual([
-          `${name}: maxWorkers не задан числом ≤2 (${"'100%'"})`,
+          `${name}: maxWorkers is not set to a number ≤2 (${"'100%'"})`,
         ]);
       } finally {
         jest.cleanup();

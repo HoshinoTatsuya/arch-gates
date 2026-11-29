@@ -1,10 +1,10 @@
 /**
- * Соотношение двух констант из разных модулей: `greater` строго больше
- * `lesser`, и — если задан `maxRatio` — не больше `lesser × maxRatio`.
- * Константа — `{ file, name }`: путь от корня и имя (`LOCK_MS`,
- * `TIMEOUTS.lock`). Пример: окно блокировки задачи больше потолка её
- * выполнения, но не намного (иначе окно — это время возврата задачи после
- * смерти воркера).
+ * A relation of two constants from different modules: `greater` is strictly greater than
+ * `lesser`, and — if `maxRatio` is set — not greater than `lesser × maxRatio`.
+ * A constant is `{ file, name }`: a path from the root and a name (`LOCK_MS`,
+ * `TIMEOUTS.lock`). Example: the lock window of a task is greater than its execution
+ * ceiling, but not by much (otherwise the window is the time it takes for the task to come back after
+ * a worker dies).
  */
 export interface ConstantRelation {
   readonly name: string;

@@ -1,12 +1,12 @@
 /**
- * Как программа-обёртка запускает команду из своих аргументов.
- *  - `valued` — ключи, за которыми идёт отдельное значение (`timeout -s KILL`);
- *  - `scriptFlags` — ключи, значение которых — скрипт оболочки (`env -S`, `npx -c`);
- *  - `operands` — сколько позиционных аргументов стоит перед командой
+ * How a wrapper program runs a command from its arguments.
+ *  - `valued` are flags followed by a separate value (`timeout -s KILL`);
+ *  - `scriptFlags` are flags whose value is a shell script (`env -S`, `npx -c`);
+ *  - `operands` is how many positional arguments stand before the command
  *    (`timeout 10 cmd`, `gosu user cmd`, `flock file cmd`);
- *  - `assignments` — перед командой допустимы `ИМЯ=значение` (`env`, `cross-env`);
- *  - `appendsArgs` — обёртка дописывает аргументы при исполнении (`xargs`);
- *  - `joinsScript` — аргументы после ключей склеиваются в скрипт оболочки
+ *  - `assignments`: `NAME=value` is allowed before the command (`env`, `cross-env`);
+ *  - `appendsArgs`: the wrapper appends arguments at execution (`xargs`);
+ *  - `joinsScript`: the arguments after the flags are joined into a shell script
  *    (`watch`, `cross-env-shell`).
  */
 export interface ProgramWrapper {

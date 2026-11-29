@@ -2,15 +2,15 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 /**
- * Имена переменных окружения, которые артефакт поставки задаёт процессу:
- *  - compose: `services.<service>.environment` (словарь или список `A=1`/`A`) и
- *    файлы `env_file` (от каталога compose-файла). Без `service` — все сервисы;
- *  - `.env`-файл: `ИМЯ=` в начале строки (`export ИМЯ=` тоже);
- *  - Dockerfile: `ENV ИМЯ=…` / `ENV ИМЯ значение`;
- *  - манифест Kubernetes, шаблон или values Helm (текстом — шаблон не YAML):
- *    `- name: ИМЯ`, `ИМЯ:` ключом, `ИМЯ=`.
- * `.env` в списке compose читает только интерполяция `${…}` самого compose: в
- * контейнер переменная попадёт, лишь если она в `environment`/`env_file`.
+ * Names of environment variables that a delivery artifact sets for the process:
+ *  - compose: `services.<service>.environment` (a map or a list `A=1`/`A`) and
+ *    the `env_file` files (relative to the compose file directory). Without `service`: all services;
+ *  - an `.env` file: `NAME=` at the start of a line (`export NAME=` too);
+ *  - Dockerfile: `ENV NAME=…` / `ENV NAME value`;
+ *  - a Kubernetes manifest, a Helm template or values (as text: a template is not YAML):
+ *    `- name: NAME`, `NAME:` as a key, `NAME=`.
+ * An `.env` in the compose directory is read only by the `${…}` interpolation of compose itself: the
+ * variable reaches the container only if it is in `environment`/`env_file`.
  */
 export function envNamesOfArtifact(
   root: string,
@@ -31,7 +31,7 @@ export function envNamesOfArtifact(
       ([service]) => artifact.service === undefined || service === artifact.service,
     );
     if (services.length === 0) {
-      throw new Error(`${artifact.path}: сервиса ${artifact.service ?? '(любого)'} нет`);
+      throw new Error(`${artifact.path}: no service ${artifact.service ?? '(any)'}`);
     }
     for (const [, raw] of services) {
       const service = (raw ?? {}) as { environment?: unknown; env_file?: unknown };

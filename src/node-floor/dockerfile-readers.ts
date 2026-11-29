@@ -5,46 +5,46 @@ import type { Pin } from './types/pin.type';
 import type { Reading } from './types/reading.type';
 import type { Stage } from './types/stage.type';
 
-/** Разбор закреплений Node: Dockerfile. Часть `nodeFloorReaders`. */
+/** Parsing of Node pins: Dockerfile. Part of `nodeFloorReaders`. */
 export function dockerfileReaders(
   floor: number,
   { describeError, stageLabel }: Pick<ReturnType<typeof commonReaders>, 'describeError' | 'stageLabel'>,
 ) {
-  /** Строка репозитория nodesource (`node_24.x`, `setup_24.x`; deb и rpm). */
+  /** A nodesource repository line (`node_24.x`, `setup_24.x`; deb and rpm). */
   const NODESOURCE = /(?:deb|rpm)\.nodesource\.com\/(?:node|setup)_([^\s/"'|]*)/g;
 
-  /** `node:<тег>` в произвольной строке (скрипт джобы, переменная, команда). */
+  /** `node:<tag>` in an arbitrary string (a job script, a variable, a command). */
   const NODE_IMAGE_IN_TEXT = /(?:^|[\s'"=])((?:[\w.-]+(?::\d+)?\/)*node:[^\s'"]+)/g;
 
   /**
-   * Путь к бинарю node (`/usr/bin/node`, `/opt/node20/bin/node`,
-   * `node_modules/.bin/node`): копирование, ссылка, запуск по пути — Node
-   * подменяется мимо источника стадии или образа джобы.
+   * A path to a node binary (`/usr/bin/node`, `/opt/node20/bin/node`,
+   * `node_modules/.bin/node`): copying, a link, running by path — Node
+   * is substituted bypassing the source of the stage or of the job image.
    */
   const NODE_BINARY_PATH = /(?:^|[\s'"=:,[(])([^\s'"=:,[(]*\/(?:node|nodejs|node\d+))(?=$|[\s'";&|),\]])/gm;
 
-  /** Присваивание PATH в скрипте: какой node найдётся первым, не определить. */
+  /** A PATH assignment in a script: which node is found first cannot be determined. */
   const PATH_ASSIGNMENT = /(?:^|[\s;&|(])(?:export\s+)?PATH=/m;
 
   /**
-   * Пакет `nodejs` пакетного менеджера дистрибутива (и с хвостом
+   * The `nodejs` package of the distribution package manager (also with the tail
    * DISTRO_NODEJS_RUNTIME_SUFFIX_PATTERN: `nodejs-current`, `nodejs22`);
-   * группа 1 — закреплённая версия.
+   * group 1 is the pinned version.
    */
   const DISTRO_NODEJS = new RegExp(
     String.raw`\b(?:apt-get|apt|aptitude|apk|yum|dnf|microdnf|zypper)\b[^\n;&|]*?\b(?:install|add)\b[^\n;&|]*?(?<![\w.-])nodejs${DISTRO_NODEJS_RUNTIME_SUFFIX_PATTERN}?([=@][^\s;&|]*)?(?![\w.-])`,
     'g',
   );
 
-  /** Способы поставить или переключить Node мимо nodesource и образа `node:N`. */
+  /** Ways to install or switch Node bypassing nodesource and the `node:N` image. */
   const FOREIGN_NODE_SOURCES: readonly { form: string; pattern: RegExp }[] = [
     {
-      form: 'менеджер версий n',
+      form: 'version manager n',
       pattern:
         /(?:^|[\s;&|(`'"])n\s+(?:(?:install|use|run|exec|i)\s+)?(?:v?\d+(?:\.\d+){0,2}|lts|latest|current|stable|auto|engine)(?=$|[\s;&|)`'"])/m,
     },
     {
-      form: 'менеджер версий Node',
+      form: 'Node version manager',
       pattern:
         /(?:^|[\s;&|(`'"])(?:nvm|fnm|nodenv|nvs|nodist|volta)\s+(?:install|use|alias|pin|add|global|local|default|setup|exec|run)\b/m,
     },
@@ -54,25 +54,25 @@ export function dockerfileReaders(
         /(?:^|[\s;&|(`'"])(?:asdf\s+(?:install|global|local|set|shell|plugin[\s-]add)\s+nodejs|(?:mise|rtx)\s+(?:use|install|exec|x|global|local)\b[^\n;&|]*?\bnode(?:js)?\b)/m,
     },
     {
-      form: 'пакет npm node или n',
+      form: 'npm package node or n',
       pattern:
         /(?:^|[\s;&|(`'"])(?:npm|pnpm|yarn|bun|npx|pnpx)\s[^\n;&|]*?(?<![\w@/.-])(?:node|n)(?:@[^\s;&|]*)?(?=$|[\s;&|)`'"])/m,
     },
     {
-      form: 'архив Node с nodejs.org',
+      form: 'Node archive from nodejs.org',
       pattern:
         /nodejs\.org\/(?:dist|download)|unofficial-builds\.nodejs\.org|github\.com\/nodejs\/node\/releases/,
     },
   ];
 
-  /** Команды, которые исполняются на Node машины (джобы, стадии). */
+  /** Commands that run on the machine's Node (jobs, stages). */
   const NODE_COMMANDS = new Set(['node', 'nodejs', 'npm', 'npx', 'pnpm', 'pnpx', 'yarn', 'corepack']);
 
   /**
-   * Мажор Node образа или `undefined`, если образ не node. Образ node без
-   * числового мажора в теге и образ, чьё имя не определить (переменная), —
-   * отказ. Имя — последний сегмент пути до `:`: у
-   * `filebeat:${FILEBEAT_VERSION:-9.0.2}` двоеточие внутри переменной тега.
+   * The Node major of an image, or `undefined` if the image is not node. A node image without
+   * a numeric major in the tag and an image whose name cannot be determined (a variable) are
+   * a refusal. The name is the last path segment before `:`: in
+   * `filebeat:${FILEBEAT_VERSION:-9.0.2}` the colon is inside the tag variable.
    */
   const nodeImageMajor = (image: string): number | undefined => {
     const withoutDigest = image.split('@')[0] ?? '';
@@ -82,12 +82,12 @@ export function dockerfileReaders(
     const tag = colon === -1 ? '' : segment.slice(colon + 1);
 
     if (name.includes('$')) {
-      throw new Error(`«${image}»: имя образа — переменная, мажор Node не определить`);
+      throw new Error(`"${image}": the image name is a variable, the Node major cannot be determined`);
     }
-    // Образы с Node под другим именем: мажор — в имени (distroless
-    // `nodejs22-debian12`) или в теге (lambda, cimg, devcontainers). Прежде они
-    // считались «не node», и стадия на них получала «источник Node не
-    // определён» — ложная находка на правильно закреплённом образе.
+    // Images with Node under another name: the major is in the name (distroless
+    // `nodejs22-debian12`) or in the tag (lambda, cimg, devcontainers). Previously they
+    // were considered "not node", and a stage on them got "Node source not
+    // determined" — a false finding on a correctly pinned image.
     const inName = /^nodejs(\d+)(?:-[\w.]+)?$/.exec(name)?.[1];
     if (inName !== undefined && /(?:^|\/)distroless\/[^/]+$/.test(withoutDigest.split(':')[0] ?? '')) {
       return Number(inName);
@@ -103,63 +103,63 @@ export function dockerfileReaders(
     if (!tagged) {
       return undefined;
     }
-    // devcontainers: `<версия образа>-<мажор Node>-<дистрибутив>` или `<мажор>-<дистрибутив>`.
+    // devcontainers: `<image version>-<Node major>-<distribution>` or `<major>-<distribution>`.
     const devcontainerMajor = devcontainer ? /^\d+(?:\.\d+)*-(\d+)-/.exec(tag)?.[1] : undefined;
     const major = devcontainerMajor ?? /^(\d+)(?:[.-]\S*)?$/.exec(tag)?.[1];
     if (major === undefined) {
-      throw new Error(`«${image}»: образ node без числового мажора в теге`);
+      throw new Error(`"${image}": node image without a numeric major in the tag`);
     }
 
     return Number(major);
   };
 
-  /** Мажоры строк nodesource в тексте; мажор не числом — отказ. */
+  /** Majors of nodesource lines in a text; a major that is not a number is a refusal. */
   const nodesourceMajors = (text: string, at: string): number[] =>
     [...text.matchAll(NODESOURCE)].map((match) => {
       const major = /^(\d+)\.x$/.exec(match[1] ?? '')?.[1];
       if (major === undefined) {
-        throw new Error(`${at}: nodesource «${match[0]}» — мажор не число`);
+        throw new Error(`${at}: nodesource "${match[0]}" — the major is not a number`);
       }
       return Number(major);
     });
 
   /**
-   * Подмены Node в тексте (скрипт, RUN, команда compose), запрещённые всегда:
-   * формы FOREIGN_NODE_SOURCES, путь к бинарю node, присваивание PATH.
+   * Node substitutions in a text (a script, RUN, a compose command) that are always forbidden:
+   * the FOREIGN_NODE_SOURCES forms, a path to a node binary, a PATH assignment.
    */
   const nodeSubstitutions = (text: string, at: string): string[] => {
     const problems: string[] = [];
     for (const { form, pattern } of FOREIGN_NODE_SOURCES) {
       const match = pattern.exec(text);
       if (match !== null) {
-        problems.push(`${at}: ${form} («${match[0].trim()}») — Node ставится мимо источника`);
+        problems.push(`${at}: ${form} ("${match[0].trim()}") — Node is installed bypassing the source`);
       }
     }
     for (const match of text.matchAll(NODE_BINARY_PATH)) {
-      problems.push(`${at}: путь к бинарю node «${match[1]}» — Node подменяется мимо источника`);
+      problems.push(`${at}: path to a node binary "${match[1]}" — Node is substituted bypassing the source`);
     }
     if (PATH_ASSIGNMENT.test(text)) {
-      problems.push(`${at}: PATH переопределён — какой node найдётся первым, не определить`);
+      problems.push(`${at}: PATH is overridden — which node is found first cannot be determined`);
     }
 
     return problems;
   };
 
   /**
-   * Пакет `nodejs` пакетного менеджера дистрибутива допустим только после строки
-   * nodesource (в самом тексте или, для стадии, у предка — `nodesourceBefore`) и
-   * без закреплённой версии: иначе это Node дистрибутива (Ubuntu 22.04 — 12.x,
-   * Debian bookworm — 18.x) или откат версии.
+   * The `nodejs` package of the distribution package manager is allowed only after a
+   * nodesource line (in the text itself or, for a stage, in an ancestor — `nodesourceBefore`) and
+   * without a pinned version: otherwise it is the distribution's Node (Ubuntu 22.04 — 12.x,
+   * Debian bookworm — 18.x) or a version rollback.
    */
   const distroNodejsProblems = (text: string, at: string, nodesourceBefore: boolean): string[] => {
     const problems: string[] = [];
     const firstNodesource = text.search(NODESOURCE);
     for (const match of text.matchAll(DISTRO_NODEJS)) {
       if (match[1] !== undefined) {
-        problems.push(`${at}: версия пакета nodejs закреплена («${match[0].trim()}»)`);
+        problems.push(`${at}: the nodejs package version is pinned ("${match[0].trim()}")`);
       } else if (!nodesourceBefore && (firstNodesource === -1 || firstNodesource > (match.index ?? 0))) {
         problems.push(
-          `${at}: пакет nodejs дистрибутива без nodesource («${match[0].trim()}») — мажор не определить`,
+          `${at}: distribution nodejs package without nodesource ("${match[0].trim()}") — the major cannot be determined`,
         );
       }
     }
@@ -168,19 +168,19 @@ export function dockerfileReaders(
   };
 
   /**
-   * Инструкции Dockerfile: строки-комментарии выброшены (docker выбрасывает их
-   * и внутри продолжений), продолжения `\` склеены пробелом — как их увидит shell.
+   * Dockerfile instructions: comment lines are dropped (docker drops them
+   * inside continuations too), `\` continuations are joined with a space — the way the shell sees them.
    *
-   * Here-документы (`RUN <<EOF` … `EOF`, BuildKit) — часть инструкции: строки
-   * тела идут в её аргументы через перевод строки. Прежде каждая строка тела
-   * читалась отдельной инструкцией, первое слово уходило в «ключевое слово», и
-   * `nvm install 18` в теле превращалось в `install 18` — подмену Node гейт не
-   * видел. Незакрытый here-документ — отказ.
+   * Here-documents (`RUN <<EOF` … `EOF`, BuildKit) are part of the instruction: the lines of
+   * the body go into its arguments separated by line breaks. Previously each body line
+   * was read as a separate instruction, the first word went into the "keyword", and
+   * `nvm install 18` in the body turned into `install 18` — the gate did not see the Node
+   * substitution. An unclosed here-document is a refusal.
    */
   const parseInstructions = (dockerfile: string): Instruction[] => {
     const instructions: Instruction[] = [];
     let pending: { text: string; line: number } | null = null;
-    /** Разделители here-документов текущей инструкции, тело которых ещё читается. */
+    /** Delimiters of the here-documents of the current instruction whose body is still being read. */
     let heredocs: Array<{ word: string; stripTabs: boolean }> = [];
     const finish = (): void => {
       if (pending !== null) {
@@ -225,21 +225,21 @@ export function dockerfileReaders(
       }
     });
     if (heredocs.length > 0) {
-      throw new Error(`here-документ <<${heredocs[0]?.word ?? ''} не закрыт`);
+      throw new Error(`here-document <<${heredocs[0]?.word ?? ''} is not closed`);
     }
     finish();
 
     return instructions;
   };
 
-  /** Стадии Dockerfile в порядке объявления. */
+  /** Dockerfile stages in declaration order. */
   const parseStages = (dockerfile: string, path: string): Stage[] => {
     const stages: Stage[] = [];
     /**
-     * `ARG` до первого FROM — значения по умолчанию для подстановки в FROM
-     * (`FROM node:${NODE_VERSION}`), как у docker. Без значения по умолчанию
-     * или с подстановкой, которой нет, — FROM «не разобран»: какой образ
-     * соберётся, решает `--build-arg`, а не файл.
+     * `ARG` before the first FROM gives default values for substitution in FROM
+     * (`FROM node:${NODE_VERSION}`), as docker does. Without a default value
+     * or with a substitution that does not exist, FROM is "not parsed": which image
+     * gets built is decided by `--build-arg`, not by the file.
      */
     const globalArgs = new Map<string, string>();
     const substitute = (text: string): string =>
@@ -262,9 +262,7 @@ export function dockerfileReaders(
           substitute(instruction.args),
         );
         if (match?.[1] === undefined) {
-          throw new Error(
-            `${path}:${instruction.line}: строка FROM не разобрана: «FROM ${instruction.args}»`,
-          );
+          throw new Error(`${path}:${instruction.line}: FROM line not parsed: "FROM ${instruction.args}"`);
         }
         stages.push({
           image: match[1],
@@ -283,11 +281,11 @@ export function dockerfileReaders(
   const stageText = (stage: Stage): string =>
     stage.instructions.map((instruction) => instruction.args).join('\n');
 
-  /** Индекс стадии-предка (алиас в FROM) или -1. Имена стадий docker — без регистра. */
+  /** Index of the ancestor stage (an alias in FROM) or -1. Docker stage names are case-insensitive. */
   const parentOf = (stages: Stage[], index: number): number =>
     stages.slice(0, index).findIndex((s) => s.name?.toLowerCase() === stages[index]?.image.toLowerCase());
 
-  /** Есть ли строка nodesource у стадии или её предков. */
+  /** Whether the stage or its ancestors have a nodesource line. */
   const nodesourceInChain = (stages: Stage[], index: number): boolean => {
     const stage = stages[index];
     if (stage === undefined) {
@@ -301,18 +299,18 @@ export function dockerfileReaders(
   };
 
   /**
-   * Мажор Node, на котором исполняется стадия: своя строка nodesource, иначе
-   * родительская стадия (алиас), иначе образ `node:N`. Не определился — отказ.
+   * The Node major the stage runs on: its own nodesource line, otherwise
+   * the parent stage (alias), otherwise the `node:N` image. Not determined — a refusal.
    */
   const stageNodeMajor = (stages: Stage[], index: number, path: string): number => {
     const stage = stages[index];
     if (stage === undefined) {
-      throw new Error(`${path}: стадии #${index} нет`);
+      throw new Error(`${path}: no stage #${index}`);
     }
-    const label = `${path}: стадия ${stageLabel(stage)}`;
+    const label = `${path}: stage ${stageLabel(stage)}`;
     const own = [...new Set(nodesourceMajors(stageText(stage), label))];
     if (own.length > 1) {
-      throw new Error(`${label}: несколько мажоров nodesource (${own.join(', ')})`);
+      throw new Error(`${label}: several nodesource majors (${own.join(', ')})`);
     }
     if (own[0] !== undefined) {
       return own[0];
@@ -329,7 +327,7 @@ export function dockerfileReaders(
     }
     if (fromImage === undefined) {
       throw new Error(
-        `${label}: источник Node не определён — образ «${stage.image}» не node, строки nodesource нет ни в ней, ни в предках`,
+        `${label}: Node source not determined — the image "${stage.image}" is not node, there is no nodesource line in it or its ancestors`,
       );
     }
 
@@ -337,10 +335,10 @@ export function dockerfileReaders(
   };
 
   /**
-   * Внешние образы, из которых стадия берёт файлы (`COPY/ADD --from=<образ>`,
-   * `RUN --mount=…,from=<образ>`), — каждый судится как стадия этого образа:
-   * `node:N` — закрепление мажора N, любой другой — источник Node не определён.
-   * Ссылки на стадии этого же Dockerfile (по имени или номеру) судятся там.
+   * External images from which a stage takes files (`COPY/ADD --from=<image>`,
+   * `RUN --mount=…,from=<image>`) — each is judged as a stage of that image:
+   * `node:N` is a pin of major N, any other one is an undetermined Node source.
+   * References to stages of the same Dockerfile (by name or number) are judged there.
    */
   const externalSources = (stages: Stage[], index: number, path: string): Reading => {
     const stage = stages[index];
@@ -355,18 +353,18 @@ export function dockerfileReaders(
             ? [...instruction.args.matchAll(/--mount=\S*?\bfrom=([^,\s]+)/g)]
             : [];
       for (const reference of references) {
-        // `--from="node:24"`, `from='node:20'` — кавычки не часть имени образа:
-        // с ними `node:20` читался «внешним образом не node».
+        // `--from="node:24"`, `from='node:20'` — quotes are not part of the image name:
+        // with them `node:20` was read as "an external image that is not node".
         const source = (reference[1] ?? '').replace(/^(["'])(.*)\1$/, '$2');
         if (/^\d+$/.test(source) || stageNames.has(source.toLowerCase())) {
           continue;
         }
-        const at = `${path}: стадия ${stage ? stageLabel(stage) : '?'}, ${instruction.keyword} из «${source}»`;
+        const at = `${path}: stage ${stage ? stageLabel(stage) : '?'}, ${instruction.keyword} from "${source}"`;
         try {
           const major = nodeImageMajor(source);
           if (major === undefined) {
             problems.push(
-              `${at}: внешний образ не node — Node, который он может принести, не определить (объявите стадию FROM … AS …)`,
+              `${at}: the external image is not node — the Node it may bring cannot be determined (declare a stage FROM … AS …)`,
             );
           } else {
             pins.push({ at, major });
@@ -389,11 +387,11 @@ export function dockerfileReaders(
       problems.push(describeError(error));
     }
 
-    // Закрепления — сами объявления (строки nodesource, образы node:N в FROM и
-    // во внешних --from)...
+    // The pins are the declarations themselves (nodesource lines, node:N images in FROM and
+    // in external --from)...
     const pins: Pin[] = [];
     stages.forEach((stage, index) => {
-      const label = `${path}: стадия ${stageLabel(stage)}`;
+      const label = `${path}: stage ${stageLabel(stage)}`;
       try {
         for (const major of nodesourceMajors(stageText(stage), label)) {
           pins.push({ at: `${label}, nodesource`, major });
@@ -412,22 +410,22 @@ export function dockerfileReaders(
       const external = externalSources(stages, index, path);
       pins.push(...external.pins);
       problems.push(...external.problems);
-      // ...подмены Node в любой инструкции стадии...
+      // ...Node substitutions in any instruction of the stage...
       const parent = parentOf(stages, index);
       problems.push(
         ...nodeSubstitutions(stageText(stage), label),
         ...distroNodejsProblems(stageText(stage), label, parent !== -1 && nodesourceInChain(stages, parent)),
       );
       if (stage.instructions.some((i) => i.keyword === 'ENV' && /(?:^|\s)PATH[=\s]/.test(i.args))) {
-        problems.push(`${label}: ENV PATH — какой node найдётся первым, не определить`);
+        problems.push(`${label}: ENV PATH — which node is found first cannot be determined`);
       }
     });
-    // ...а судится каждая стадия по тому Node, на котором она исполняется.
+    // ...while each stage is judged by the Node it runs on.
     stages.forEach((stage, index) => {
       try {
         const major = stageNodeMajor(stages, index, path);
         if (major < floor) {
-          problems.push(`${path}: стадия ${stageLabel(stage)}: Node ${major}`);
+          problems.push(`${path}: stage ${stageLabel(stage)}: Node ${major}`);
         }
       } catch (error) {
         problems.push(describeError(error));
@@ -442,10 +440,10 @@ export function dockerfileReaders(
   };
 
   /**
-   * Обход YAML (CI, compose): каждый `image`, каждый образ `services`-списка
-   * (CI), каждая строка — `node:<тег>`, строки nodesource, формы подмены Node,
-   * путь к бинарю node, PATH; ключ `PATH` в `variables`/`environment`. `seen` —
-   * сколько образов рассмотрено (контроль выборки).
+   * A YAML walk (CI, compose): each `image`, each image of a `services` list
+   * (CI), each string — `node:<tag>`, nodesource lines, Node substitution forms,
+   * a path to a node binary, PATH; the `PATH` key in `variables`/`environment`. `seen` is
+   * how many images were looked at (a sample control).
    */
 
   return {

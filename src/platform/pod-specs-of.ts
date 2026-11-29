@@ -1,10 +1,10 @@
 /**
- * Поды документа Kubernetes: `Pod`, шаблоны контроллеров (`Deployment`,
- * `StatefulSet`, `DaemonSet`, `ReplicaSet`, `ReplicationController`, `Job`) и
- * `CronJob` (`jobTemplate`). Хук Helm — это обычный Job/Pod с аннотацией
- * `helm.sh/hook`: он под тем же admission, что и главный под, и находка,
- * назвавшая только главный, его пропускала. Метка — `Kind/имя` (с пометкой
- * хука).
+ * Pods of a Kubernetes document: `Pod`, controller templates (`Deployment`,
+ * `StatefulSet`, `DaemonSet`, `ReplicaSet`, `ReplicationController`, `Job`) and
+ * `CronJob` (`jobTemplate`). A Helm hook is an ordinary Job/Pod with the
+ * `helm.sh/hook` annotation: it is under the same admission as the main pod, and a finding
+ * that named only the main pod missed it. The label is `Kind/name` (with a hook
+ * mark).
  */
 export function podSpecsOf(
   document: unknown,
@@ -22,7 +22,7 @@ export function podSpecsOf(
     return record.items.flatMap(podSpecsOf);
   }
   const hook = record.metadata?.annotations?.['helm.sh/hook'];
-  const label = `${String(record.kind)}/${String(record.metadata?.name ?? '?')}${hook === undefined ? '' : ` (хук ${String(hook)})`}`;
+  const label = `${String(record.kind)}/${String(record.metadata?.name ?? '?')}${hook === undefined ? '' : ` (hook ${String(hook)})`}`;
   const at = (...path: string[]): Record<string, unknown> | undefined => {
     let node: unknown = record.spec;
     for (const key of path) {

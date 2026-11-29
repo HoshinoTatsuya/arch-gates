@@ -6,27 +6,27 @@ import { minimumNodeVersion } from './minimum-node-version';
 import type { Pin } from './types/pin.type';
 import type { Reading } from './types/reading.type';
 
-/** Разбор закреплений Node: манифесты пакетов и lock-файлы. Часть `nodeFloorReaders`. */
+/** Parsing of Node pins: package manifests and lock files. Part of `nodeFloorReaders`. */
 export function manifestReaders(
   floor: number,
   read: (path: string) => string,
   { describeError }: Pick<ReturnType<typeof commonReaders>, 'describeError'>,
 ) {
-  /** Мажор нижней границы `engines.node`; нет поля или диапазон пуст — отказ. */
+  /** Major of the lower bound of `engines.node`; no field or an empty range is a refusal. */
   const enginesMajor = (manifestText: string, path: string): number => {
     const range = (JSON.parse(manifestText) as { engines?: { node?: unknown } }).engines?.node;
     if (typeof range !== 'string') {
-      throw new Error(`${path}: engines.node не задан`);
+      throw new Error(`${path}: engines.node is not set`);
     }
     const minimum = minimumNodeVersion(range);
     if (minimum === undefined) {
-      throw new Error(`${path}: engines.node «${range}» не пускает ни одной версии`);
+      throw new Error(`${path}: engines.node "${range}" admits no version`);
     }
 
     return Number(minimum.split('.')[0]);
   };
 
-  /** Сравнение версий `X.Y.Z`. */
+  /** Comparison of `X.Y.Z` versions. */
   const compareVersions = (a: string, b: string): number => {
     const [a0 = 0, a1 = 0, a2 = 0] = a.split('.').map(Number);
     const [b0 = 0, b1 = 0, b2 = 0] = b.split('.').map(Number);
@@ -34,28 +34,28 @@ export function manifestReaders(
   };
 
   /**
-   * Типы описывают тот Node, который engines.node пускает НИЖЕ ВСЕГО. Минор
-   * `@types/node` идёт за минором Node (API с `@since v24.14.0` появляется в
-   * типах 24.14+), поэтому версия типов обязана быть мажора пола и не новее
-   * `мажор.минор` нижней границы engines — иначе тип-чекер примет API, которого
-   * на допустимом Node нет. Замер ревью: с типами 25.9.1 tsc
-   * принимал `http.setGlobalProxyFromEnv()`, на Node 24.11.0 это `undefined`;
-   * в типах 24.19.0 он тоже есть (`@since v24.14.0`) — поэтому «мажор 24» мало.
-   * Отказ `enginesMinimum` — версия `X.Y.Z` (minimumNodeVersion).
+   * The types describe the Node that engines.node admits AT THE LOWEST. The minor of
+   * `@types/node` follows the Node minor (an API with `@since v24.14.0` appears in
+   * types 24.14+), so the types version must be of the floor major and not newer than
+   * `major.minor` of the engines lower bound — otherwise the type checker accepts an API that
+   * does not exist on an admitted Node. Review measurement: with types 25.9.1 tsc
+   * accepted `http.setGlobalProxyFromEnv()`, on Node 24.11.0 it is `undefined`;
+   * types 24.19.0 have it too (`@since v24.14.0`) — so "major 24" is not enough.
+   * `enginesMinimum` is the `X.Y.Z` version (minimumNodeVersion).
    */
   const typesNodeProblem = (written: string, enginesMinimum: string, at: string): string | null => {
-    // `~24.0.0`, `24.0.x` — по семантике semver, а не «вне синтаксиса» (0.5.0).
+    // `~24.0.0`, `24.0.x` by semver semantics, not "outside the syntax" (0.5.0).
     const range = expandPartialRange(written);
     const [floorMajor = 0, floorMinor = 0] = enginesMinimum.split('.').map(Number);
     const ceiling = `${floorMajor}.${floorMinor + 1}.0`;
     try {
       const minimum = minimumNodeVersion(range);
       if (minimum === undefined) {
-        return `${at}: @types/node «${written}» не пускает ни одной версии`;
+        return `${at}: @types/node "${written}" admits no version`;
       }
-      // Каждый набор диапазона — отрезок: если он заходит на `ceiling` и выше,
-      // то содержит либо её, либо свою нижнюю границу (одну из границ записи
-      // или следующую за ней версию).
+      // Each set of the range is a segment: if it reaches `ceiling` and above,
+      // it contains either that version or its own lower bound (one of the bounds of the entry
+      // or the version right after it).
       const bounds = [...range.matchAll(/(\d+)\.(\d+)\.(\d+)/g)].flatMap((match) => [
         `${match[1]}.${match[2]}.${match[3]}`,
         `${match[1]}.${match[2]}.${Number(match[3]) + 1}`,
@@ -64,11 +64,11 @@ export function manifestReaders(
         (version) => compareVersions(version, ceiling) >= 0 && satisfiesNodeRange(version, range),
       );
       if (Number(minimum.split('.')[0]) !== floor || above !== undefined) {
-        return `${at}: @types/node «${written}» пускает ${above ?? minimum} — типы обязаны быть Node ${floorMajor}.${floorMinor} (нижняя граница engines.node, мажор пола ${floor}): новее — тип-чекер примет API, которого на допустимом Node нет`;
+        return `${at}: @types/node "${written}" admits ${above ?? minimum} — the types must be Node ${floorMajor}.${floorMinor} (the lower bound of engines.node, floor major ${floor}): with newer ones the type checker accepts an API that does not exist on an admitted Node`;
       }
       return null;
     } catch (error) {
-      return `${at}: @types/node «${written}»: ${describeError(error)}`;
+      return `${at}: @types/node "${written}": ${describeError(error)}`;
     }
   };
 
@@ -79,7 +79,7 @@ export function manifestReaders(
     'optionalDependencies',
   ] as const;
 
-  /** Версии `@types/node` в lock-файле pnpm (пакеты и снимки). */
+  /** Versions of `@types/node` in the pnpm lock file (packages and snapshots). */
   const lockedTypesNode = (lockfile: string): string[] => [
     ...new Set(
       [...lockfile.matchAll(/^ {2}'?@types\/node@(\d+\.\d+\.\d+)[^\n:]*'?:/gm)].map(
@@ -89,17 +89,17 @@ export function manifestReaders(
   ];
 
   /**
-   * `devEngines.runtime` манифеста — отказ pnpm на Node ниже `engines.node`
-   * самого проекта (слияние с main, FB-1766: pnpm 12.4.1). `engineStrict` в pnpm
-   * 12 судит только зависимости: замер 29.09.2026 на pnpm 12.4.1, Node 22.17 —
-   * `pnpm install --frozen-lockfile` и `pnpm run` в этом репозитории с
-   * `engineStrict: true` и `engines.node >=24.0.0` — код 0; с
+   * `devEngines.runtime` of the manifest is pnpm's refusal on a Node below the project's own
+   * `engines.node` (merge with main, FB-1766: pnpm 12.4.1). `engineStrict` in pnpm
+   * 12 judges only dependencies: measurement of 29.09.2026 on pnpm 12.4.1, Node 22.17 —
+   * `pnpm install --frozen-lockfile` and `pnpm run` in this repository with
+   * `engineStrict: true` and `engines.node >=24.0.0` exit with code 0; with
    * `devEngines.runtime` (`onFail: "error"`) — `ERR_PNPM_BAD_RUNTIME_VERSION`,
-   * код 1. На pnpm 10.33.3 тот же отказ давал сам `engineStrict`.
+   * code 1. On pnpm 10.33.3 the same refusal came from `engineStrict` itself.
    *
-   * Версия — ЧТЕНИЕМ `engines.node` того же манифеста, а не повтором числа:
-   * запись обязана совпасть с ним строкой. `onFail` — только `error`: `warn` и
-   * `ignore` — предупреждение или молчание, `download` — pnpm скачал бы Node сам.
+   * The version is checked by READING `engines.node` of the same manifest, not by repeating a number:
+   * the entry must equal it as a string. `onFail` must be `error`: `warn` and
+   * `ignore` are a warning or silence, `download` would make pnpm download Node itself.
    */
   const devEnginesRuntimeProblems = (manifest: Record<string, unknown>, path: string): string[] => {
     const devEngines = manifest.devEngines as { runtime?: unknown } | undefined;
@@ -111,29 +111,29 @@ export function manifestReaders(
     const engines = (manifest.engines as { node?: unknown } | undefined)?.node;
     if (entries.length !== 1) {
       return [
-        `${path}: devEngines.runtime с name "node" — ${entries.length} (нужна ровно одна): без неё pnpm 12 на Node ниже engines.node не отказывает`,
+        `${path}: devEngines.runtime with name "node" — ${entries.length} (exactly one is needed): without it pnpm 12 does not refuse on a Node below engines.node`,
       ];
     }
     const [entry] = entries;
     const problems: string[] = [];
     if (entry?.onFail !== 'error') {
       problems.push(
-        `${path}: devEngines.runtime.onFail ${JSON.stringify(entry?.onFail)} — нужен "error" (иначе не отказ)`,
+        `${path}: devEngines.runtime.onFail ${JSON.stringify(entry?.onFail)} — "error" is needed (otherwise it is not a refusal)`,
       );
     }
     if (typeof engines !== 'string' || entry?.version !== engines) {
       problems.push(
-        `${path}: devEngines.runtime.version ${JSON.stringify(entry?.version)} расходится с engines.node ${JSON.stringify(engines)}`,
+        `${path}: devEngines.runtime.version ${JSON.stringify(entry?.version)} differs from engines.node ${JSON.stringify(engines)}`,
       );
     }
     return problems;
   };
 
   /**
-   * Ближайший `pnpm-lock.yaml` из `files` в каталоге манифеста или выше, до
-   * корня. `files` — множество: поиск по массиву на каждый манифест давал
-   * O(манифестов × файлов), на монорепозитории в 100 тыс. файлов — сотни
-   * миллионов сравнений.
+   * The nearest `pnpm-lock.yaml` from `files` in the manifest's directory or above, up to
+   * the root. `files` is a set: a search over an array for each manifest gave
+   * O(manifests × files), on a monorepo with 100 thousand files — hundreds of
+   * millions of comparisons.
    */
   const lockfileOf = (
     manifest: string,
@@ -166,12 +166,12 @@ export function manifestReaders(
         const major = enginesMajor(text, path);
         pins.push({ at: `${path}: engines.node`, major });
         const manifest = JSON.parse(text) as Record<string, Record<string, unknown> | undefined>;
-        // Volta ставит Node из package.json › volta.node — это тоже закрепление.
+        // Volta installs Node from package.json › volta.node — this is a pin too.
         const volta = manifest.volta?.node;
         if (volta !== undefined) {
           const voltaMajor = /^v?(\d+)/.exec(String(volta))?.[1];
           if (voltaMajor === undefined) {
-            problems.push(`${path}: volta.node «${String(volta)}» — версию не определить`);
+            problems.push(`${path}: volta.node "${String(volta)}" — the version cannot be determined`);
           } else {
             pins.push({ at: `${path}: volta.node`, major: Number(voltaMajor) });
           }
@@ -189,25 +189,25 @@ export function manifestReaders(
           const problem =
             typeof range === 'string'
               ? typesNodeProblem(range, enginesMinimum, path)
-              : `${path}: @types/node не строка`;
+              : `${path}: @types/node is not a string`;
           if (problem !== null) {
             problems.push(problem);
           }
         }
-        // То, что видит тип-чекер, — установленные версии, в том числе
-        // транзитивные: у pnpm они все в lock-файле манифеста. У пакета
-        // воркспейса lock-файл один — в корне воркспейса, выше манифеста:
-        // ищется ближайший вверх по дереву до корня репозитория.
+        // What the type checker sees is the installed versions, including
+        // transitive ones: with pnpm they are all in the manifest's lock file. A workspace
+        // package has one lock file — at the workspace root, above the manifest:
+        // the nearest one is searched up the tree to the repository root.
         const lockPath = lockfileOf(path, contextSet);
         if (lockPath === undefined) {
           problems.push(
-            `${path}: ни рядом, ни выше нет pnpm-lock.yaml в контексте сборки — установленные @types/node не проверить`,
+            `${path}: no pnpm-lock.yaml next to it or above in the build context — the installed @types/node cannot be checked`,
           );
           continue;
         }
         const locked = lockedTypesNode(read(lockPath));
         if (locked.length === 0) {
-          problems.push(`${lockPath}: @types/node не найден — установленную версию не определить`);
+          problems.push(`${lockPath}: @types/node not found — the installed version cannot be determined`);
         }
         typesLocked += locked.length;
         const [floorMajor = 0, floorMinor = 0] = enginesMinimum.split('.').map(Number);
@@ -218,7 +218,7 @@ export function manifestReaders(
           });
           if (compareVersions(version, `${floorMajor}.${floorMinor + 1}.0`) >= 0) {
             problems.push(
-              `${lockPath}: @types/node@${version} новее нижней границы engines.node ${path} (${enginesMinimum})`,
+              `${lockPath}: @types/node@${version} is newer than the lower bound of engines.node of ${path} (${enginesMinimum})`,
             );
           }
         }

@@ -15,35 +15,35 @@ import { fixtureProject } from '../testing/fixture-project';
 const { load } = createRequire(__filename)('js-yaml') as { load: (text: string) => unknown };
 
 /**
- * Значения, на которых `String()` бросает TypeError (и `error.message`
- * бросает у ошибки с бросающим геттером), — и текст, который о них обязан
- * дойти до отчёта гейта. Строка-исходник — для фикстурного модуля, который
- * бросает такое значение из чужого кода (drizzle-orm проекта).
+ * Values on which `String()` throws TypeError (and `error.message`
+ * throws for an error with a throwing getter), and the text about them that must
+ * reach the gate report. The source string is for a fixture module that
+ * throws such a value from foreign code (the project's drizzle-orm).
  */
 const STRANGE = [
-  ['без прототипа', 'Object.create(null)', '[object Object]'],
+  ['without a prototype', 'Object.create(null)', '[object Object]'],
   [
-    'без прототипа с message',
-    "Object.assign(Object.create(null), { message: 'журнал недоступен' })",
-    'журнал недоступен',
+    'without a prototype, with message',
+    "Object.assign(Object.create(null), { message: 'journal unavailable' })",
+    'journal unavailable',
   ],
-  ['с бросающим toString', "({ toString() { throw new Error('toString'); } })", '[object Object]'],
+  ['with a throwing toString', "({ toString() { throw new Error('toString'); } })", '[object Object]'],
   [
-    'с бросающим Symbol.toPrimitive',
+    'with a throwing Symbol.toPrimitive',
     "({ [Symbol.toPrimitive]() { throw new Error('toPrimitive'); } })",
     '[object Object]',
   ],
   [
-    'Error с бросающим геттером message',
+    'Error with a throwing message getter',
     "Object.defineProperty(new Error('x'), 'message', { get() { throw new Error('getter'); } })",
     '[object Error]',
   ],
 ] as const;
 
-/** Значение из исходника — тем же вычислением, что и в фикстурном модуле. */
+/** A value from the source, by the same evaluation as in the fixture module. */
 const make = (source: string): unknown => new Function(`return ${source};`)();
 
-/** Загрузчик YAML пользователя, который на заданном тексте бросает странное значение. */
+/** The user's YAML loader, which throws a strange value on the given text. */
 const throwingOn =
   (marker: string, source: string) =>
   (text: string): unknown => {
@@ -53,18 +53,18 @@ const throwingOn =
     return load(text);
   };
 
-describe('отказ, у которого String() бросает, доходит до отчёта гейта текстом', () => {
-  it.each(STRANGE)('readNodeVersionFloor: loadYaml compose бросил значение %s', (_label, source, text) => {
+describe('a failure whose String() throws reaches the gate report as text', () => {
+  it.each(STRANGE)('readNodeVersionFloor: compose loadYaml threw the value %s', (_label, source, text) => {
     const project = fixtureProject({
       '.dockerignore': '',
-      'docker-compose.yml': '# сломан\nservices: {}\n',
-      '.github/workflows/ci.yml': '# сломан\njobs: {}\n',
-      '.circleci/config.yml': '# сломан\njobs: {}\n',
+      'docker-compose.yml': '# broken\nservices: {}\n',
+      '.github/workflows/ci.yml': '# broken\njobs: {}\n',
+      '.circleci/config.yml': '# broken\njobs: {}\n',
     });
     try {
       const report = readNodeVersionFloor(
         { root: project.root },
-        { loadYaml: throwingOn('# сломан', source) },
+        { loadYaml: throwingOn('# broken', source) },
       );
       expect([
         report.violations.compose,
@@ -72,17 +72,17 @@ describe('отказ, у которого String() бросает, доходи�
         report.violations.circleci,
       ]).toEqual([
         [`docker-compose.yml: ${text}`],
-        [`.github/workflows/ci.yml: не разобран — ${text}`],
-        [`.circleci/config.yml: не разобран — ${text}`],
+        [`.github/workflows/ci.yml: not parsed — ${text}`],
+        [`.circleci/config.yml: not parsed — ${text}`],
       ]);
     } finally {
       project.cleanup();
     }
   });
 
-  it.each(STRANGE)('evaluateAlertRules: loadYaml бросил значение %s', (_label, source, text) => {
+  it.each(STRANGE)('evaluateAlertRules: loadYaml threw the value %s', (_label, source, text) => {
     const project = fixtureProject({
-      'rules.yml': '# сломан\ngroups: []\n',
+      'rules.yml': '# broken\ngroups: []\n',
       'src/a.ts': 'export const a = 1;\n',
     });
     try {
@@ -90,33 +90,33 @@ describe('отказ, у которого String() бросает, доходи�
         { root: project.root },
         {
           rulesFiles: ['rules.yml'],
-          loadYaml: throwingOn('# сломан', source),
+          loadYaml: throwingOn('# broken', source),
           promtool: ['arch-gates-no-such-promtool'],
         },
       );
-      expect(result.problems).toContain(`rules.yml: не прочитан — ${text}`);
+      expect(result.problems).toContain(`rules.yml: not read — ${text}`);
     } finally {
       project.cleanup();
     }
   });
 
-  it.each(STRANGE)('evaluatePodRequirements: loadYaml бросил значение %s', (_label, source, text) => {
-    const project = fixtureProject({ 'rendered.yaml': '# сломан\nkind: Pod\n' });
+  it.each(STRANGE)('evaluatePodRequirements: loadYaml threw the value %s', (_label, source, text) => {
+    const project = fixtureProject({ 'rendered.yaml': '# broken\nkind: Pod\n' });
     try {
       const result = evaluatePodRequirements(
         { root: project.root },
-        { manifests: ['rendered.yaml'], loadYaml: throwingOn('# сломан', source) },
+        { manifests: ['rendered.yaml'], loadYaml: throwingOn('# broken', source) },
       );
-      expect(result.violations).toEqual([`rendered.yaml#0: не разобран — ${text}`]);
+      expect(result.violations).toEqual([`rendered.yaml#0: not parsed — ${text}`]);
     } finally {
       project.cleanup();
     }
   });
 
-  it.each(STRANGE)('evaluateEnvInArtifacts: loadYaml бросил значение %s', (_label, source, text) => {
+  it.each(STRANGE)('evaluateEnvInArtifacts: loadYaml threw the value %s', (_label, source, text) => {
     const project = fixtureProject({
       'env.schema.ts': 'export const ENV = z.object({ DATABASE_URL: z.string() });\ndeclare const z: any;\n',
-      'docker-compose.yml': '# сломан\nservices: {}\n',
+      'docker-compose.yml': '# broken\nservices: {}\n',
     });
     try {
       const result = evaluateEnvInArtifacts(
@@ -124,27 +124,27 @@ describe('отказ, у которого String() бросает, доходи�
         {
           validator: { file: 'env.schema.ts', symbol: 'ENV' },
           artifacts: [{ path: 'docker-compose.yml', service: 'app' }],
-          loadYaml: throwingOn('# сломан', source),
+          loadYaml: throwingOn('# broken', source),
         },
       );
-      expect(result.violations).toEqual([`docker-compose.yml: не прочитан — ${text}`]);
+      expect(result.violations).toEqual([`docker-compose.yml: not read — ${text}`]);
     } finally {
       project.cleanup();
     }
   });
 
-  it.each(STRANGE)('checkGateControl: правило бросило значение %s', (_label, source, text) => {
+  it.each(STRANGE)('checkGateControl: the rule threw the value %s', (_label, source, text) => {
     const result = checkGateControl({ red: { 'a.ts': 'x' }, green: { 'a.ts': 'y' } }, () => {
       throw make(source);
     });
     expect(result.errors).toEqual([
-      `запрещённая: оценка упала — ${text}`,
-      `разрешённая: оценка упала — ${text}`,
+      `forbidden: evaluation failed — ${text}`,
+      `allowed: evaluation failed — ${text}`,
     ]);
   });
 
   it.each(STRANGE)(
-    'evaluateDestructiveMigrations / evaluateBlockingMigrations: drizzle-orm проекта бросил значение %s',
+    'evaluateDestructiveMigrations / evaluateBlockingMigrations: the project drizzle-orm threw the value %s',
     (_label, source, text) => {
       const project = fixtureProject({
         'migrations/meta/_journal.json': JSON.stringify({ version: '7', dialect: 'postgresql', entries: [] }),
@@ -168,28 +168,28 @@ describe('отказ, у которого String() бросает, доходи�
     },
   );
 
-  it.each(STRANGE)('loadTypescript: загрузка компилятора бросила значение %s', (_label, source, text) => {
+  it.each(STRANGE)('loadTypescript: loading the compiler threw the value %s', (_label, source, text) => {
     expect(() =>
       loadTypescript(() => {
         throw make(source);
       }),
     ).toThrow(
-      `нет компилятора TypeScript с JS API (createSourceFile, createProgram) для разбора исходников: typescript не загружается (${text}); @typescript/typescript6 не загружается (${text})`,
+      `no TypeScript compiler with the JS API (createSourceFile, createProgram) to parse sources: typescript does not load (${text}); @typescript/typescript6 does not load (${text})`,
     );
   });
 
-  it('loadTypescript: Error с нестроковым message — его текст, а не TypeError из split', () => {
+  it('loadTypescript: an Error with a non-string message gives its text, not a TypeError from split', () => {
     expect(() =>
       loadTypescript(() => {
         throw Object.assign(new Error(), { message: 42 });
       }),
-    ).toThrow('typescript не загружается (Error: 42)');
+    ).toThrow('typescript does not load (Error: 42)');
   });
 });
 
-/** Контроль фикстуры: модуль drizzle-orm проекта действительно грузится и бросает. */
-describe('фикстура drizzle-orm проекта', () => {
-  it('createRequire от проекта находит поддельный migrator, а не drizzle-orm библиотеки', () => {
+/** Fixture control: the project drizzle-orm module really loads and throws. */
+describe('the project drizzle-orm fixture', () => {
+  it('createRequire from the project finds the fake migrator, not the library drizzle-orm', () => {
     const project = fixtureProject({});
     try {
       mkdirSync(join(project.root, 'node_modules', 'drizzle-orm'), { recursive: true });

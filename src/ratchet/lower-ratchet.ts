@@ -1,18 +1,18 @@
 /**
- * Новая планка храповика по явной команде (`ARCH_UPDATE=1`): только ВНИЗ.
+ * A new ratchet bar on an explicit command (`ARCH_UPDATE=1`): only DOWN.
  *
- * Каждый ключ записанной планки опускается до факта, если факт меньше, и
- * остаётся прежним, если больше; ключей, которых в планке не было, команда не
- * добавляет. Прежде команда переписывала файл фактом целиком — и тем же
- * движением, каким понижала планку, поднимала её: новый файл в `src/config`
- * давал красные проверки, `ARCH_UPDATE=1` вписывал его в планку, и
- * следующий прогон был зелёным. Джобы, которая
- * сверяла бы планку с целевой веткой, нет, поэтому рост через команду не видел
- * никто.
+ * Each key of the written bar is lowered to the actual value if the actual value is smaller, and
+ * stays as it was if it is larger; keys that were not in the bar are not added by the
+ * command. Previously the command rewrote the file with the actual state as a whole — and with the same
+ * motion with which it lowered the bar, it raised it: a new file in `src/config`
+ * gave red checks, `ARCH_UPDATE=1` wrote it into the bar, and
+ * the next run was green. There is no job that
+ * would compare the bar with the target branch, so nobody saw growth through the command
+ * at all.
  *
- * Поднять планку по-прежнему можно — ПРАВКОЙ файла руками: она видна в диффе
- * МРа и требует объяснения, а гейт после неё зелёный. Команда для этого не
- * годится намеренно.
+ * Raising the bar is still possible — by EDITING the file by hand: it is visible in the diff
+ * of the MR and requires an explanation, and the gate is green after it. The command is
+ * deliberately unfit for this.
  */
 export function lowerRatchet(
   recorded: Readonly<Record<string, number>>,

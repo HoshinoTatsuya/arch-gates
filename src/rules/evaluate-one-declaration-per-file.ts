@@ -8,9 +8,9 @@ import type { ReasonedAllowlist } from '../types/reasoned-allowlist.type';
 import { isProductionFile } from './is-production-file';
 
 /**
- * «Один файл — одна сущность»: класс, интерфейс, тип, enum, функция,
- * пространство имён, каждая переменная и `export default <выражение>`.
- * Экспорт не учитывается: приватный помощник рядом с классом — вторая сущность.
+ * "One file — one entity": a class, an interface, a type, an enum, a function,
+ * a namespace, each variable and `export default <expression>`.
+ * Export does not matter: a private helper next to a class is a second entity.
  */
 export function evaluateOneDeclarationPerFile(
   config: ArchConfig,
@@ -26,7 +26,7 @@ export function evaluateOneDeclarationPerFile(
       found.set(file, declarations);
     }
   }
-  // Allowlist считает СУЩНОСТИ, а не находки: допущено 3 — значит три сущности.
+  // The allowlist counts ENTITIES, not findings: 3 allowed means three entities.
   const asItems = new Map([...found].map(([file, names]) => [file, names] as const));
   const { violations, stale, unexplained } = compareAllowlist(
     asItems,

@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# Матрица потребителей: собранный пакет (npm pack) ставится в одноразовые
-# проекты с typescript 5.9, 6.0 и 7.0 (latest), CJS (nodenext) и ESM (nodenext,
-# "type": "module"), везде strict + skipLibCheck: false (декларации пакета
-# проверяет tsc потребителя). В каждом:
-#  - tsc по коду, который пользуется корнем, `./rules` и `./internals`;
-#  - движок разбора (`typescriptEngine()`): 5.9 и 6.0 — typescript проекта,
-#    7.0 — @typescript/typescript6 (главный вход typescript 7 без JS API);
-#  - находки правил с разбором TypeScript на одной фикстуре — ОДИНАКОВЫЕ у всех
-#    версий (сравнение разобранного JSON с ответом первого случая);
-#  - в CJS — правила настоящим jest 30.5.2 (спека на JS: ts-jest с TS 7 не
-#    работает), все проверки зелёные и их число одинаковое.
+# Consumer matrix: the built package (npm pack) is installed into throwaway
+# projects with typescript 5.9, 6.0 and 7.0 (latest), CJS (nodenext) and ESM (nodenext,
+# "type": "module"), everywhere strict + skipLibCheck: false (the package declarations
+# are checked by the consumer's tsc). In each:
+#  - tsc over code that uses the root, `./rules` and `./internals`;
+#  - the parsing engine (`typescriptEngine()`): 5.9 and 6.0 use the project's typescript,
+#    7.0 uses @typescript/typescript6 (the main entry of typescript 7 has no JS API);
+#  - findings of the rules that parse TypeScript on one fixture are IDENTICAL for all
+#    versions (the parsed JSON is compared with the answer of the first case);
+#  - in CJS: the rules under real jest 30.5.2 (the spec is JS: ts-jest does not work
+#    with TS 7), all checks green and their count the same.
 #
-# Запуск: scripts/consumer-matrix.sh (pnpm run test:consumers) — только под
-# общей блокировкой прогонов. Каталоги — из mkdtemp, удаляются в конце.
+# Run: scripts/consumer-matrix.sh (pnpm run test:consumers), only under
+# the shared run lock. Directories come from mkdtemp and are removed at the end.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/arch-gates-consumers-XXXXXX")"
@@ -44,8 +44,8 @@ import {
   type TypeProgram,
 } from '@hoshinotatsuya/arch-gates/internals';
 
-// skipLibCheck прячет ошибки в декларациях пакета, а нерезолвящийся импорт в них
-// молча становится any. Утверждение ниже не компилируется, если экспорт стал any.
+// skipLibCheck hides errors in the package declarations, and an unresolved import in them
+// silently becomes any. The assertion below does not compile if the export became any.
 type IsAny<T> = 0 extends 1 & T ? true : false;
 type NotAny<T> = IsAny<T> extends true ? never : true;
 export const typed: [
@@ -63,7 +63,7 @@ export const files: readonly string[] = parseTsconfig(config, 'tsconfig.json').f
 export const verdict = evaluateOneDeclarationPerFile(config, {});
 "
 
-# Находки правил с разбором TypeScript на фикстуре — JSON для сравнения между версиями.
+# Findings of the rules that parse TypeScript on the fixture: JSON for comparison between versions.
 JUDGE_BODY="const config = { root: process.cwd() + '/fixture', ratchetFormatter: 'none' };
 const findings = {
   oneDeclaration: g.evaluateOneDeclarationPerFile(config, {}),
@@ -96,8 +96,8 @@ JSON
   printf '%s\n' "export const b = 2;" >"${dir}/src/two.ts"
   printf '%s\n' "export const reset = 'RESET app.tenant';" "export const local = 'SET LOCAL app.tenant = 1';" >"${dir}/src/session.ts"
   printf '%s\n' "const at = Date.now();" "export const took = Date.now() - at;" >"${dir}/src/timing.spec.ts"
-  local reason='консьюмер-матрица: допущение фикстуры с длинной честной причиной'
-  printf '{"src/one.ts":{"count":2,"reason":"%s: константа и функция ошибки"},"src/session.ts":{"count":2,"reason":"%s: два оператора SQL рядом"}}\n' "${reason}" "${reason}" >"${dir}/one-declaration.json"
+  local reason='consumer matrix: a fixture allowance with a long honest reason'
+  printf '{"src/one.ts":{"count":2,"reason":"%s: a constant and an error function"},"src/session.ts":{"count":2,"reason":"%s: two SQL statements side by side"}}\n' "${reason}" "${reason}" >"${dir}/one-declaration.json"
   printf '{"src/timing.spec.ts":{"count":1,"reason":"%s"}}\n' "${reason}" >"${dir}/wall-clock.json"
   printf '{"src/session.ts":{"count":1,"reason":"%s"}}\n' "${reason}" >"${dir}/sessions.json"
   printf '{"src/one.ts":{"reason":"%s","sites":{"fail":1}}}\n' "${reason}" >"${dir}/hand-built.json"
@@ -151,22 +151,22 @@ JSON
   printf '%s' "${CONSUMER_TS}" >"${dir}/src/consumer.ts"
   write_fixture "${dir}"
   (cd "${dir}" && pnpm install --prefer-offline --silent >"${dir}/install.log" 2>&1) || {
-    fail "${label}: установка не прошла"; tail -5 "${dir}/install.log"; return
+    fail "${label}: install failed"; tail -5 "${dir}/install.log"; return
   }
-  # Ошибки ЧУЖИХ деклараций — не про пакет: красное — только декларации пакета и код потребителя.
+  # Errors in FOREIGN declarations are not about the package: red means only the package declarations and consumer code.
   local status=0
   (cd "${dir}" && node_modules/.bin/tsc -p tsconfig.json >"${dir}/tsc.log" 2>&1) || status=$?
   local ours foreign
   ours="$(grep -E 'error TS[0-9]+' "${dir}/tsc.log" | grep -E '(@hoshinotatsuya/arch-gates/|(^|/)src/consumer\.ts\()' || true)"
   foreign="$(grep -cE 'error TS[0-9]+' "${dir}/tsc.log" || true)"
   if [[ -n "${ours}" ]]; then
-    fail "${label}: tsc — КРАСНЫЙ в декларациях пакета или коде потребителя"; printf '%s\n' "${ours}" | head -8
+    fail "${label}: tsc is RED in the package declarations or consumer code"; printf '%s\n' "${ours}" | head -8
   elif [[ "${status}" -ne 0 && "${foreign}" -eq 0 ]]; then
-    fail "${label}: tsc — код ${status} без разобранных ошибок"; head -8 "${dir}/tsc.log"
+    fail "${label}: tsc exited with ${status} without parsed errors"; head -8 "${dir}/tsc.log"
   else
-    echo "${label}: tsc ${typescript} (skipLibCheck: false) — пакет и код зелёные; ошибок чужих деклараций: ${foreign}"
+    echo "${label}: tsc ${typescript} (skipLibCheck: false): package and code are green; errors in foreign declarations: ${foreign}"
   fi
-  # Находки тем условием загрузки, которое выбирает проект (require или import).
+  # Findings under the load condition the project picks (require or import).
   local load="const g = require('@hoshinotatsuya/arch-gates');" input=commonjs
   if [[ "${type}" == "module" ]]; then
     load="const g = await import('@hoshinotatsuya/arch-gates');"
@@ -174,47 +174,47 @@ JSON
   fi
   if ! (cd "${dir}" && node --input-type="${input}" -e "${load}
 ${JUDGE_BODY}" >"${dir}/judge.json" 2>"${dir}/judge.log"); then
-    fail "${label}: оценка правил упала"; head -5 "${dir}/judge.log"; return
+    fail "${label}: rule evaluation failed"; head -5 "${dir}/judge.log"; return
   fi
   local engine
   engine="$(node -e "const r=JSON.parse(require('node:fs').readFileSync(process.argv[1],'utf8')); process.stdout.write(r.engine.module+' '+r.engine.version)" "${dir}/judge.json")"
   if [[ "${engine}" == "${expected_engine}" ]]; then
-    echo "${label}: движок — ${engine}"
+    echo "${label}: engine: ${engine}"
   else
-    fail "${label}: движок — «${engine}», ожидался «${expected_engine}»"
+    fail "${label}: engine is \"${engine}\", expected \"${expected_engine}\""
   fi
   if [[ -z "${REFERENCE}" ]]; then
     REFERENCE="${dir}/judge.json"
-    # Эталон не выродился: находки есть у каждого правила.
+    # The reference did not degenerate: every rule has findings.
     if node -e "
       const f = JSON.parse(require('node:fs').readFileSync(process.argv[1], 'utf8')).findings;
       const ok = f.oneDeclaration.violations.length === 2 && f.wallClock.violations.length === 1 &&
         f.sessions.violations.length === 1 && f.handBuilt.found === 1 && f.suppressions.violations.length === 0;
       process.exit(ok ? 0 : 1);
     " "${REFERENCE}"; then
-      echo "${label}: эталон находок — у каждого правила ровно ожидаемое"
+      echo "${label}: reference findings: every rule has exactly the expected ones"
     else
-      fail "${label}: эталон находок НЕ ТАКОЙ: $(head -c 600 "${REFERENCE}")"
+      fail "${label}: reference findings are WRONG: $(head -c 600 "${REFERENCE}")"
     fi
   elif node -e "
     const read = (p) => JSON.parse(require('node:fs').readFileSync(p, 'utf8')).findings;
     process.exit(require('node:util').isDeepStrictEqual(read(process.argv[1]), read(process.argv[2])) ? 0 : 1);
   " "${REFERENCE}" "${dir}/judge.json"; then
-    echo "${label}: находки — как у эталона"
+    echo "${label}: findings match the reference"
   else
-    fail "${label}: находки ОТЛИЧАЮТСЯ от эталона: $(head -c 600 "${dir}/judge.json")"
+    fail "${label}: findings DIFFER from the reference: $(head -c 600 "${dir}/judge.json")"
   fi
   if [[ "${type}" == "commonjs" ]]; then
     printf '%s' "${SPEC_JS}" >"${dir}/rules.spec.js"
     printf '%s\n' "module.exports = { testEnvironment: 'node', roots: ['<rootDir>'], testMatch: ['<rootDir>/rules.spec.js'], transform: {}, maxWorkers: 2 };" >"${dir}/jest.config.js"
     (cd "${dir}" && node_modules/.bin/jest --maxWorkers=2 --json --outputFile=jest.json >"${dir}/jest.log" 2>&1) || true
     local summary
-    summary="$(node -e "const r=require('${dir}/jest.json'); console.log(r.numPassedTests+' '+r.numFailedTests+' '+r.numPendingTests)" 2>/dev/null || echo 'нет отчёта')"
+    summary="$(node -e "const r=require('${dir}/jest.json'); console.log(r.numPassedTests+' '+r.numFailedTests+' '+r.numPendingTests)" 2>/dev/null || echo 'no report')"
     if [[ "${summary}" == "${JEST_EXPECTED:-}" || ( -z "${JEST_EXPECTED:-}" && "${summary}" =~ ^[1-9][0-9]*\ 0\ 0$ ) ]]; then
       JEST_EXPECTED="${summary}"
-      echo "${label}: правила под jest 30.5.2 — зелёные (пройдено ${summary%% *})"
+      echo "${label}: rules under jest 30.5.2 are green (passed ${summary%% *})"
     else
-      fail "${label}: правила под jest — НЕ ТАК: «${summary}», ожидалось «${JEST_EXPECTED:-N 0 0}»"
+      fail "${label}: rules under jest are WRONG: \"${summary}\", expected \"${JEST_EXPECTED:-N 0 0}\""
       grep -E -A6 '●' "${dir}/jest.log" | head -40
     fi
   fi
@@ -228,7 +228,7 @@ run_case cjs-ts7.0 commonjs 7.0.2 '@typescript/typescript6 6.0.3'
 run_case esm-ts7.0 module 7.0.2 '@typescript/typescript6 6.0.3'
 
 if [[ "${failures}" -gt 0 ]]; then
-  echo "матрица потребителей: красных ${failures}"
+  echo "consumer matrix: red ${failures}"
   exit 1
 fi
-echo "матрица потребителей: все зелёные"
+echo "consumer matrix: all green"

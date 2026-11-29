@@ -5,38 +5,38 @@ import type { ShellCommand } from './types/shell-command.type';
 import type { ShellWord } from './types/shell-word.type';
 
 /**
- * Имена команд, которые shell исполнит, выполняя `script`, — на ЭТОЙ машине, в
- * порядке появления, с повторами; путь к команде сводится к имени
- * (`/usr/local/bin/node` → `node`). Для гейта пола Node: «запускает ли джоба
- * CI node, npm, pnpm…».
+ * The names of the commands the shell executes while running `script` — on THIS machine, in
+ * order of appearance, with repeats; a path to a command is reduced to the name
+ * (`/usr/local/bin/node` → `node`). For the Node floor gate: "does the CI job
+ * run node, npm, pnpm…".
  *
- * Разбор — то же дерево, что у правила «тесты группами» (`parseShell`): один
- * разборщик shell на пакет. До 0.10 здесь был свой разбор по словам рядом с
- * таким же для правила групп — два ответа на один скрипт.
+ * The parsing is the same tree as in the "tests in groups" rule (`parseShell`): one
+ * shell parser per package. Before 0.10 there was a word-based parser of its own here, next to
+ * a similar one for the groups rule — two answers for one script.
  *
- *  - команды списков, конвейеров, подоболочек, групп, веток и циклов, тела
- *    функций; подстановки (`$(…)`, обратные кавычки) — раньше команды, в
- *    которой стоят; заголовки `for`/`case` — данные;
- *  - первое слово простой команды — её имя; перед ним пропускаются
- *    присваивания и обёртки PROGRAM_WRAPPERS с их ключами (`sudo`, `env`,
- *    `time -p`, `timeout 60`, `gosu user`…); `env -S '<команда>'` — команда;
- *  - `command -v|-V X` только ищет X: имя — `command`;
- *  - `sh|bash|… -c '<скрипт>'` и `eval <скрипт>` исполняют скрипт здесь же —
- *    он разбирается рекурсивно; аргументы любой другой команды (`docker`,
- *    `ssh`) — нет;
- *  - тела here-документов — данные (подстановки в теле без кавычек — команды);
- *  - имя-подстановка (`$(which node) x`) — `\u0000`: неизвестная команда, а не пропуск.
+ *  - commands of lists, pipelines, subshells, groups, branches and loops, function
+ *    bodies; substitutions (`$(…)`, backquotes) come before the command
+ *    in which they stand; the headers of `for`/`case` are data;
+ *  - the first word of a simple command is its name; before it, assignments and
+ *    PROGRAM_WRAPPERS wrappers with their flags are skipped (`sudo`, `env`,
+ *    `time -p`, `timeout 60`, `gosu user`…); `env -S '<command>'` is a command;
+ *  - `command -v|-V X` only looks X up: the name is `command`;
+ *  - `sh|bash|… -c '<script>'` and `eval <script>` execute the script right here —
+ *    it is parsed recursively; the arguments of any other command (`docker`,
+ *    `ssh`) are not;
+ *  - the bodies of here-documents are data (substitutions in an unquoted body are commands);
+ *  - a substitution as the name (`$(which node) x`) gives `\u0000`: an unknown command, not a skip.
  *
- * Скрипт, который не разобран, — отказ (бросает): «не смог разобрать» и
- * «node не запускается» — разные ответы.
+ * A script that is not parsed is a refusal (throws): "could not parse" and
+ * "node is not run" are different answers.
  *
- * Чего не видно: команды, которые запускает другая программа из своих
- * аргументов (`find -exec node`, `make`), и вызовы функций по имени.
+ * What is not visible: commands that another program runs from its
+ * arguments (`find -exec node`, `make`), and calls of functions by name.
  */
 export function listShellCommandNames(script: string): string[] {
   const parsed = parseShell(script);
   if (!parsed.ok) {
-    throw new Error(`${parsed.reason} — скрипт не разобран: «${script}»`);
+    throw new Error(`${parsed.reason} — script not parsed: "${script}"`);
   }
   const SHELLS = new Set(['sh', 'bash', 'dash', 'ash', 'ksh', 'zsh', 'mksh']);
   const names: string[] = [];

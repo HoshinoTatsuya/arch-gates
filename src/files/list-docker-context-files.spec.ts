@@ -5,16 +5,16 @@ import { dirname, join } from 'node:path';
 import { listDockerContextFiles } from './list-docker-context-files';
 
 /**
- * Перечисление контекста сборки, на котором стоит гейт «в контекст едут только
- * файлы из индекса git». Его дефект молчаливый: файл, который docker пускает, а
- * разбор нет, не проверяется, и гейт зелёный на утечке.
+ * Enumeration of the build context, on which the gate "only files from the git index go into
+ * the context" stands. Its defect is silent: a file that docker lets in but
+ * the parser does not is not checked, and the gate is green on a leak.
  *
- * Ожидания ниже — не пересказ документации, а ответы настоящего docker
- * (BuildKit, `COPY . /ctx` + `find`) на ту же форму правил. Самое неочевидное —
- * третий случай: исключение после `**\/dist` возвращает файл из глубины `dist`,
- * хотя `**\/dist` совпадает с его родителем.
+ * The expectations below are not a retelling of the documentation but the answers of real docker
+ * (BuildKit, `COPY . /ctx` + `find`) to the same form of rules. The least obvious is
+ * the third case: an exception after `**\/dist` returns a file from deep inside `dist`,
+ * although `**\/dist` matches its parent.
  */
-describe('перечисление файлов контекста docker', () => {
+describe('enumeration of docker context files', () => {
   let root: string;
 
   const file = (path: string): void => {
@@ -47,12 +47,10 @@ describe('перечисление файлов контекста docker', () =
     rmSync(root, { recursive: true, force: true });
   });
 
-  it('запрет по умолчанию, разрешения каталогов и повторные запреты', () => {
+  it('deny by default, directory allowances and repeated denies', () => {
     const files = listDockerContextFiles(
       root,
-      ['# комментарий', '*', '', '!package.json', '!/src', '!scripts', '**/node_modules', '**/dist'].join(
-        '\n',
-      ),
+      ['# comment', '*', '', '!package.json', '!/src', '!scripts', '**/node_modules', '**/dist'].join('\n'),
     );
 
     expect(files).toEqual([
@@ -64,21 +62,21 @@ describe('перечисление файлов контекста docker', () =
     ]);
   });
 
-  it('выигрывает последнее совпадение: запрет выше разрешения не действует', () => {
+  it('the last match wins: a deny above an allowance has no effect', () => {
     const files = listDockerContextFiles(root, ['*', '**/node_modules', '!src'].join('\n'));
 
     expect(files).toContain('src/nested/node_modules/dep/index.js');
     expect(files).not.toContain('node_modules/dep/index.js');
   });
 
-  it('исключение после запрета каталога возвращает файл из его глубины', () => {
+  it('an exception after a directory deny returns a file from deep inside it', () => {
     const files = listDockerContextFiles(root, ['*', '!src', '**/dist', '!**/tsconfig*.json'].join('\n'));
 
     expect(files).toContain('src/dist/lib/tsconfig.json');
     expect(files).not.toContain('src/dist/bundle.js');
   });
 
-  it('`?` и `*` не переходят через `/`, `**` — через любое число уровней', () => {
+  it('`?` and `*` do not cross `/`, `**` crosses any number of levels', () => {
     const files = listDockerContextFiles(
       root,
       ['*', '!scripts/verify-?oot.sh', '!s*/app.ts', '!**/index.js'].join('\n'),
@@ -92,22 +90,22 @@ describe('перечисление файлов контекста docker', () =
     ]);
   });
 
-  it('запрет, пропущенный на уже исключённом каталоге, не действует на его глубину', () => {
-    // Наивное «последнее совпадение с путём или родителем» исключило бы оба
-    // файла: `**/dist` стоит последним и совпадает с их родителем. BuildKit
-    // не проверяет `**/dist` на каталоге, который уже исключён `*`, и
-    // записывает ему «не совпало» — дальше правило судит только сам путь.
+  it('a deny skipped on an already excluded directory does not apply to its depth', () => {
+    // A naive "last match with the path or a parent" would exclude both
+    // files: `**/dist` is last and matches their parent. BuildKit
+    // does not check `**/dist` on a directory already excluded by `*`, and
+    // records "did not match" for it: from there on the rule judges only the path itself.
     const files = listDockerContextFiles(root, ['*', '!**/tsconfig*.json', '**/dist'].join('\n'));
 
     expect(files).toEqual(['docs/dist/lib/tsconfig.json', 'src/dist/lib/tsconfig.json']);
   });
 
   /**
-   * Классы символов — по moby/patternmatcher: `[` и `]` уходят в RE2 как есть,
-   * синтаксис проверяет `filepath.Match`. В фикстуре и совпадающие, и
-   * несовпадающие имена: снятие разбора (класс как литерал или отказ) краснеет.
+   * Character classes follow moby/patternmatcher: `[` and `]` go into RE2 as is,
+   * the syntax is checked by `filepath.Match`. The fixture has both matching and
+   * non-matching names: removing the parser (a class as a literal or a refusal) goes red.
    */
-  it('класс символов: диапазон, перечисление, отрицание через ^', () => {
+  it('character class: a range, an enumeration, negation with ^', () => {
     for (const path of ['src/a1.ts', 'src/b2.ts', 'src/c3.ts', 'src/!x.ts', 'src/yx.ts']) {
       file(path);
     }
@@ -122,7 +120,7 @@ describe('перечисление файлов контекста docker', () =
     ]);
   });
 
-  it('`[!…]` у docker — не отрицание, а класс с `!`; экран внутри класса — символ', () => {
+  it('`[!…]` in docker is not a negation but a class with `!`; an escape inside a class is a character', () => {
     for (const path of ['src/!x.ts', 'src/ax.ts', 'src/yx.ts', 'src/]x.ts', 'src/-x.ts']) {
       file(path);
     }
@@ -136,34 +134,34 @@ describe('перечисление файлов контекста docker', () =
     ]);
   });
 
-  it('отрицание класса совпадает и с `/` — как в RE2, которым судит docker', () => {
+  it('a negated class also matches `/`, as in RE2, which docker judges with', () => {
     file('src/x.ts');
     expect(listDockerContextFiles(root, ['*', '!src[^a]x.ts'].join('\n'))).toEqual(['src/x.ts']);
   });
 
   it.each([
-    ['пустой класс', '!src/[]x.ts'],
-    // `filepath.Match` не пускает `]` и `-` на место символа; RE2 их принял бы.
-    ['ведущая `]` в классе', '!src/[]a]x.ts'],
-    ['ведущий минус в классе', '!src/[-a]x.ts'],
-    ['незакрытый класс', '!src/[ab'],
-    ['минус на месте символа', '!src/[a-]x.ts'],
-    ['перевёрнутый диапазон', '!src/[z-a]x.ts'],
-    ['звёздочка внутри класса', '!src/[*]x.ts'],
-    ['класс POSIX', '!src/[[:alpha:]]x.ts'],
-    ['буквенный экран в классе', '!src/[\\d]x.ts'],
-    ['буквенный экран вне класса', '!src/\\dx.ts'],
-  ])('%s — отказ разбора, а не молчаливый литерал', (_case, rule) => {
+    ['empty class', '!src/[]x.ts'],
+    // `filepath.Match` does not accept `]` and `-` in a character position; RE2 would accept them.
+    ['leading `]` in a class', '!src/[]a]x.ts'],
+    ['leading minus in a class', '!src/[-a]x.ts'],
+    ['unclosed class', '!src/[ab'],
+    ['minus in a character position', '!src/[a-]x.ts'],
+    ['reversed range', '!src/[z-a]x.ts'],
+    ['asterisk inside a class', '!src/[*]x.ts'],
+    ['POSIX class', '!src/[[:alpha:]]x.ts'],
+    ['letter escape in a class', '!src/[\\d]x.ts'],
+    ['letter escape outside a class', '!src/\\dx.ts'],
+  ])('%s is a parse refusal, not a silent literal', (_case, rule) => {
     expect(() => listDockerContextFiles(root, ['*', rule].join('\n'))).toThrow('.dockerignore');
   });
 
   /**
-   * Корневое `!*.ts` не может вернуть ничего из глубины каталога: `*` не
-   * переходит через `/`. Прежняя проверка (по литеральному началу шаблона)
-   * уводила обход в `.git` и `node_modules`. Обход там виден по отказу чтения:
-   * каталог без прав на чтение роняет перечисление, если в него зашли.
+   * A root `!*.ts` cannot return anything from deep inside a directory: `*` does not
+   * cross `/`. The former check (by the literal start of the pattern)
+   * led the walk into `.git` and `node_modules`. A walk there shows up as a read failure:
+   * a directory without read permission crashes the enumeration if it was entered.
    */
-  it('корневое `!*.ts` не уводит обход в исключённые `.git` и `node_modules`', () => {
+  it('a root `!*.ts` does not lead the walk into the excluded `.git` and `node_modules`', () => {
     file('root.ts');
     file('.git/objects/pack/x.ts');
     file('node_modules/dep/deep/y.ts');
@@ -173,7 +171,7 @@ describe('перечисление файлов контекста docker', () =
     }
     try {
       expect(listDockerContextFiles(root, ['*', '!*.ts', 'node_modules'].join('\n'))).toEqual(['root.ts']);
-      // Контроль: исключение, которое МОЖЕТ вернуть файл из глубины, туда идёт.
+      // Control: an exception that CAN return a file from deep inside goes there.
       expect(() => listDockerContextFiles(root, ['*', '!**/*.ts'].join('\n'))).toThrow(/EACCES|permission/i);
     } finally {
       for (const dir of locked) {
@@ -185,7 +183,7 @@ describe('перечисление файлов контекста docker', () =
     );
   });
 
-  it('исключение с уровнями: обход идёт только в каталоги на его пути', () => {
+  it('an exception with levels: the walk goes only into directories on its path', () => {
     file('vendor/keep/a.ts');
     file('vendor/other/b.ts');
     const other = join(root, 'vendor', 'other');

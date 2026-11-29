@@ -1,28 +1,28 @@
 import type { ArchConfig } from '../types/arch-config.type';
 import { listFilesUnderSourceRoots } from './list-files-under-source-roots';
 
-/** Исходник TypeScript: `.ts`, `.tsx`, `.mts`, `.cts`. */
+/** A TypeScript source: `.ts`, `.tsx`, `.mts`, `.cts`. */
 const SOURCE = /\.(?:ts|tsx|mts|cts)$/;
 
 /**
- * Файл объявлений: `.d.ts`, `.d.mts`, `.d.cts` и `.d.<расш>.ts`
- * (allowArbitraryExtensions, `styles.d.css.ts`) — кода в нём нет.
+ * A declaration file: `.d.ts`, `.d.mts`, `.d.cts` and `.d.<ext>.ts`
+ * (allowArbitraryExtensions, `styles.d.css.ts`): it contains no code.
  */
 const DECLARATION = /\.d\.(?:[mc]?ts|[^/.]+\.ts)$/;
 
 /**
- * Пути (относительно корня, через `/`) всех исходников TypeScript (`.ts`,
- * `.tsx`, `.mts`, `.cts`) под каталогами исходников, кроме файлов объявлений
- * (`.d.ts`, `.d.mts`, `.d.cts`, `.d.<расш>.ts`), `node_modules` на любой
- * глубине и каталогов `excludeDirs`. Отсортированы: порядок находок не зависит
- * от файловой системы.
+ * Paths (relative to the root, with `/`) of all TypeScript sources (`.ts`,
+ * `.tsx`, `.mts`, `.cts`) under the source directories, except declaration files
+ * (`.d.ts`, `.d.mts`, `.d.cts`, `.d.<ext>.ts`), `node_modules` at any
+ * depth and the `excludeDirs` directories. Sorted: the order of findings does not depend
+ * on the file system.
  *
- * До 0.5.0 бралось только `.ts`: компонент `.tsx` и модуль `.mts` выпадали из
- * выборки ВСЕХ гейтов молча — «нарушений нет» про файлы, которых не смотрели.
+ * Before 0.5.0 only `.ts` was taken: a `.tsx` component and an `.mts` module dropped out of
+ * the sample of ALL gates silently: "no violations" about files nobody looked at.
  *
- * Каталог исходников, которого нет, — отказ, а не пустая выборка: опечатка в
- * конфиге иначе выключила бы все гейты разом, а «нарушений ноль» на пустой
- * выборке неотличимо от исправного дерева.
+ * A missing source directory is a refusal, not an empty sample: a typo in the
+ * config would otherwise switch off all gates at once, and "zero violations" on an empty
+ * sample is indistinguishable from a healthy tree.
  */
 export function listSourceFiles(config: ArchConfig): string[] {
   return listFilesUnderSourceRoots(config, (file) => SOURCE.test(file) && !DECLARATION.test(file));

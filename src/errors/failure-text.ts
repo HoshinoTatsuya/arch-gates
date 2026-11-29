@@ -1,12 +1,12 @@
 /**
- * Текст брошенного значения для отчёта гейта, который сам не бросает. Ошибка —
- * её `message` (как прежде: форма строк отчёта не меняется), иное значение —
- * `String(value)`. Но `String()` на значении без прототипа
- * (`Object.create(null)`) или с бросающим `toString` / `Symbol.toPrimitive`
- * бросает TypeError, а геттер `message` может бросить сам — и ветка, которая
- * разбирает отказ загрузчика или правила пользователя, роняла бы гейт стеком
- * вместо строки нарушения. Тогда — `message`, если это строка, иначе тег
- * объекта (`[object Object]`).
+ * The text of a thrown value for a gate report, which does not throw itself. An error gives
+ * its `message` (as before: the shape of report lines does not change), another value gives
+ * `String(value)`. But `String()` on a value without a prototype
+ * (`Object.create(null)`) or with a throwing `toString` / `Symbol.toPrimitive`
+ * throws TypeError, and a `message` getter may throw itself, so the branch that
+ * handles a failure of the user's loader or rule would crash the gate with a stack
+ * instead of a violation line. Then: `message` if it is a string, otherwise the object
+ * tag (`[object Object]`).
  */
 export function failureText(value: unknown): string {
   try {
@@ -14,12 +14,12 @@ export function failureText(value: unknown): string {
       return value.message;
     }
   } catch {
-    // геттер message бросил — текст ищется дальше
+    // the message getter threw: keep looking for a text
   }
   try {
     return String(value);
   } catch {
-    // String() бросил — текст ищется дальше
+    // String() threw: keep looking for a text
   }
   try {
     const message = (value as { message?: unknown } | null)?.message;
@@ -27,11 +27,11 @@ export function failureText(value: unknown): string {
       return message;
     }
   } catch {
-    // геттер message бросил — остаётся тег объекта
+    // the message getter threw: the object tag remains
   }
   try {
     return Object.prototype.toString.call(value);
   } catch {
-    return '[значение без текста]';
+    return '[value without text]';
   }
 }

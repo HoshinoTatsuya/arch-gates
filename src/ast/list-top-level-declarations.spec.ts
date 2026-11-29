@@ -6,13 +6,13 @@ const parse = (text: string): ts.SourceFile =>
   ts.createSourceFile('probe.ts', text, ts.ScriptTarget.Latest, true);
 
 /**
- * Мера и «одной сущности на файл», и храповика унаследованных слоёв. В
- * фикстурах — и сущности, и НЕ-сущности (импорт, экспорт по имени,
- * выражение верхнего уровня): на одних сущностях реализация «считать все
- * операторы» тоже зелёная.
+ * The measure of both "one entity per file" and the ratchet of inherited layers. The
+ * fixtures contain both entities and NON-entities (an import, a named export,
+ * a top-level expression): on entities alone the implementation "count all
+ * statements" is green too.
  */
-describe('сущности верхнего уровня', () => {
-  it('объявления считаются каждое, импорт и экспорт по имени — нет', () => {
+describe('top-level entities', () => {
+  it('each declaration counts, an import and a named export do not', () => {
     const source = [
       "import { A } from './a';",
       'export const one = 1, two = 2;',
@@ -32,8 +32,8 @@ describe('сущности верхнего уровня', () => {
     ]);
   });
 
-  it('экспорт по умолчанию выражением — сущность, по имени — нет', () => {
-    // Ревью: `export default { a, b, c }` давал файлу ноль сущностей.
+  it('a default export of an expression is an entity, a named one is not', () => {
+    // Review: `export default { a, b, c }` gave the file zero entities.
     expect(
       listTopLevelDeclarations(parse('export default { get: () => 1, put: () => 2, remove: () => 3 };')),
     ).toEqual(['default:ObjectLiteralExpression']);
@@ -44,9 +44,9 @@ describe('сущности верхнего уровня', () => {
   });
 });
 
-/** Аудит 15.11.2026: каждая сигнатура перегрузки считалась отдельной сущностью. */
-describe('сущности верхнего уровня: перегрузки', () => {
-  it('сигнатуры и реализация одного имени — одна функция; другое имя — вторая', () => {
+/** Audit of 15.11.2026: each overload signature counted as a separate entity. */
+describe('top-level entities: overloads', () => {
+  it('the signatures and the implementation of one name are one function; another name is a second', () => {
     const source = [
       'export function f(a: string): string;',
       'export function f(a: number): number;',

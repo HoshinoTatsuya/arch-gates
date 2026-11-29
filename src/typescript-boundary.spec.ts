@@ -6,30 +6,30 @@ import { isProductionFile } from './rules/is-production-file';
 
 const ROOT = join(__dirname, '..');
 
-/** Значение из `typescript` (не `import type`): статический импорт, require, динамический import. */
+/** A value from `typescript` (not `import type`): static import, require, dynamic import. */
 const VALUE_IMPORT =
   /^\s*import\s+(?!type\s)[^;]*?from\s+['"]typescript['"]|\brequire\(\s*['"]typescript['"]\s*\)|\bimport\(\s*['"]typescript['"]\s*\)/m;
 
-/** Ссылка декларации на `typescript`: импорт, реэкспорт, `import("typescript")`. */
+/** A declaration reference to `typescript`: import, re-export, `import("typescript")`. */
 const TYPESCRIPT_IN_DECLARATION = /from\s+['"]typescript['"]|import\(\s*['"]typescript['"]\s*\)/;
 
-/** Относительные ссылки декларации на соседние декларации. */
+/** Relative references of a declaration to neighbouring declarations. */
 const RELATIVE_REFERENCE = /(?:from\s+|import\(\s*)['"](\.{1,2}\/[^'"]+)['"]/g;
 
 /**
- * Граница с компилятором TypeScript. Рабочий код берёт API только через
- * `ast/typescript-api` (компилятор проекта или `@typescript/typescript6`):
- * статический импорт значения из `typescript` у проекта на TypeScript 7 даёт
- * вход без API. Декларации, достижимые из входов пакета, на `typescript` не
- * ссылаются: в TypeScript 7 его главный вход типов компилятора не содержит
- * (TS2694 у потребителя со `skipLibCheck: false`).
+ * The boundary with the TypeScript compiler. Production code takes the API only through
+ * `ast/typescript-api` (the project's compiler or `@typescript/typescript6`):
+ * a static value import from `typescript` in a project on TypeScript 7 yields
+ * an entry without the API. Declarations reachable from the package entries do not
+ * reference `typescript`: in TypeScript 7 its main entry does not contain compiler types
+ * (TS2694 for a consumer with `skipLibCheck: false`).
  */
-describe('граница с компилятором TypeScript', () => {
-  it('рабочий код не импортирует значения из typescript — только тип; API — через ast/typescript-api', () => {
+describe('boundary with the TypeScript compiler', () => {
+  it('production code does not import values from typescript, only types; the API goes through ast/typescript-api', () => {
     const production = listSourceFiles({ root: ROOT }).filter(isProductionFile);
     const texts = production.map((file) => [file, readFileSync(join(ROOT, file), 'utf8')] as const);
     expect(texts.filter(([, text]) => VALUE_IMPORT.test(text)).map(([file]) => file)).toEqual([]);
-    // Выборка не выродилась: файлы с разбором TypeScript в ней есть.
+    // The sample did not degenerate: it contains files that parse TypeScript.
     expect(
       texts.filter(
         ([, text]) => text.includes("from './typescript-api'") || text.includes("ast/typescript-api'"),
@@ -37,7 +37,7 @@ describe('граница с компилятором TypeScript', () => {
     ).toBeGreaterThanOrEqual(14);
   });
 
-  it('образец ловит формы импорта значения и не ловит import type', () => {
+  it('the pattern catches value import forms and does not catch import type', () => {
     expect(
       [
         "import ts from 'typescript';",
@@ -51,7 +51,7 @@ describe('граница с компилятором TypeScript', () => {
     ).toEqual([true, true, true, true, true, false, false]);
   });
 
-  it('декларации, достижимые из входов пакета, не ссылаются на typescript', () => {
+  it('declarations reachable from the package entries do not reference typescript', () => {
     const entries = ['dist/index.d.ts', 'dist/internals.d.ts', 'dist/rules/rules.d.ts'].map((path) =>
       join(ROOT, path),
     );
@@ -73,7 +73,7 @@ describe('граница с компилятором TypeScript', () => {
       (path) => existsSync(path) && TYPESCRIPT_IN_DECLARATION.test(readFileSync(path, 'utf8')),
     );
     expect([missing, leaking].map((paths) => paths.map((path) => relative(ROOT, path)))).toEqual([[], []]);
-    // Выборка не выродилась: обход дошёл до деклараций с разбором (parseSourceFile, createProgram).
+    // The sample did not degenerate: the walk reached declarations that parse (parseSourceFile, createProgram).
     expect(reached.size).toBeGreaterThan(100);
     expect([...reached].some((path) => path.endsWith('ast/create-program.d.ts'))).toBe(true);
   });

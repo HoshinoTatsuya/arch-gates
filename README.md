@@ -3,7 +3,7 @@
 [![npm](https://img.shields.io/npm/v/@hoshinotatsuya/arch-gates.svg)](https://www.npmjs.com/package/@hoshinotatsuya/arch-gates)
 [![CI](https://github.com/HoshinoTatsuya/arch-gates/actions/workflows/ci.yml/badge.svg)](https://github.com/HoshinoTatsuya/arch-gates/actions/workflows/ci.yml)
 
-[Русская версия](README.ru.md) · [Changelog](CHANGELOG.md)
+[Russian version](README.ru.md) · [Changelog](CHANGELOG.md)
 
 Architecture rules of a TypeScript project as ordinary jest specs. A rule that lives only in a
 review checklist is held by nobody; a rule that is a spec fails the build. Each factory registers
@@ -131,6 +131,7 @@ unless it saw **more** than that. Paths are relative to `ArchConfig.root`.
 | `blockingMigrations` | DDL that takes a long lock (`CREATE INDEX` without `CONCURRENTLY`, volatile `DEFAULT`, `GENERATED … STORED`, FK/CHECK without `NOT VALID`, `SET NOT NULL`, type change, `VACUUM FULL`… — `BLOCKING_MIGRATION_OPERATIONS`) only with an entry and a reason | same as above without `minFindings` | same |
 | `sessionSettingsUnderPooler` | no session state that outlives a transaction in production TypeScript and `.sql` under source roots: `SET`/`RESET` without `LOCAL`, `set_config` without a proven `is_local = true`, temp objects without `ON COMMIT DROP`, `WITH HOLD` cursors, `PREPARE`, `LISTEN`, session advisory locks, `DISCARD`… | same as `oneDeclarationPerFile` | `{file: {count, reason}}` |
 | `orphanSnapshots` | every `__snapshots__/*.snap` has its spec next to it | **`minSnapshots`** | — |
+| `noForbiddenScripts` | no character of the forbidden Unicode `scripts` (`['Cyrillic']`) in any repository text file (git: tracked plus untracked and not ignored) outside `allowFiles` and `excludeDirs`; one violation per line `path:line:column`; binary files are skipped and counted; outside a git work tree, with an empty or unknown script, or with an allowance for a missing file the rule fails | **`scripts`**, **`minFiles`**, `allowFiles` (exact paths, e.g. `['README.ru.md']`) | `allowFiles` — declared translations, no reason |
 | `constantRelations` | `greater > lesser` and, with `maxRatio`, `greater ≤ lesser × maxRatio`; values are read from the sources | **`relations`**: `[{name, greater: {file, name}, lesser: {file, name}, maxRatio?}]` | — |
 | `alertRules` | every metric declared in code is covered by an alerting rule or listed as observe-only; `promtool check rules` passes (no promtool — red "not checked") | **`rulesFiles`**, **`loadYaml`**, **`minMetrics`**, **`minRules`**, `promtool` (argv), `observeOnly` `{metric: reason}`, `include`, `minReasonLength` (30) | `observeOnly` |
 | `envInArtifacts` | every required variable of your validator (read from source: `{file, symbol}`) is present in every delivery artifact (`.env.example`, a compose service…) | **`validator`**, **`artifacts`**, **`loadYaml`** | — |
@@ -145,10 +146,10 @@ unless it saw **more** than that. Paths are relative to `ArchConfig.root`.
 - A reason is judged by one function everywhere: shorter than `minReasonLength` once placeholder
   words and the entry's own name are removed, or identical (case, spacing, punctuation and the
   entry name ignored) for several entries — unexplained. The placeholder set is closed: `TODO`,
-  `FIXME`, `TBD`, `WIP`, `XXX`, `legacy` and Russian phrases ("временно", "потом", "при следующей
-  правке файла"…); English phrases such as "temporary" or "later" are **not** recognised, only
+  `FIXME`, `TBD`, `WIP`, `XXX`, `legacy` and English phrases ("temporary", "later", "on the next
+  edit of the file"…); phrases in other languages are **not** recognised, only
   caught when copied to several entries. A genuinely shared reason is marked explicitly with the
-  (Russian) group label `[группа <name>] …` on each entry; the label lifts only the "same reason"
+  group label `[group <name>] …` on each entry; the label lifts only the "same reason"
   verdict.
 - A missing or malformed allowlist file fails the whole block with its path.
 
@@ -221,7 +222,7 @@ Everything a factory does is available without jest, e.g. for scripts and CI rep
 | `evaluateTypeCheckSuppressions(config, tsconfigs, exclude?, {allowUnchecked?, minReasonLength?})` | violations, uncovered sources, per-tsconfig sample |
 | `evaluateTestsRunInGroups(config, options)` | `GateResult` plus `grouped` and `jestCli` (`'project'` — options read from your jest-cli, `'snapshot'` — built-in jest 30.5 table) |
 | `readNodeVersionFloor(config, options)` | `NodeVersionFloorReport`: pins by artifact kind and `violations` by kind |
-| `evaluateEmptyDirectories`, `evaluateOrphanSnapshots`, `evaluateConstantRelations`, `evaluateAlertRules`, `evaluateEnvInArtifacts`, `evaluatePodRequirements` | the reports behind the factories of the same name |
+| `evaluateEmptyDirectories`, `evaluateOrphanSnapshots`, `evaluateForbiddenScripts`, `evaluateConstantRelations`, `evaluateAlertRules`, `evaluateEnvInArtifacts`, `evaluatePodRequirements` | the reports behind the factories of the same name |
 | `evaluateDestructiveMigrations`, `evaluateBlockingMigrations`, `readJournaledMigrations` | migration gates (above) |
 | `listSourceFiles`, `listSqlSourceFiles`, `listRepositoryFiles`, `listDockerContextFiles`, `isInsideGitWorkTree`, `isSpecFile`, `isProductionFile` | the samples the rules use (`.ts`, `.tsx`, `.mts`, `.cts`, declaration files excluded; Docker context per `.dockerignore` with moby semantics) |
 | `findWallClockIntervals(parsedSource)` | clock readings of one parsed file |
@@ -287,7 +288,7 @@ pods) work without a compiler.
 - The capacity measurement below: AST rules are linear (25 000 files under a second);
   `handBuiltErrorsOffWire` builds a type-checked program and costs ≈0.9 GB and 3–4 s on a 1.8k-file
   NestJS service — keep it in its own spec.
-- **Violation texts and jest test titles are in Russian.** File paths and line numbers lead each
+- **Violation texts and jest test titles are in English.** File paths and line numbers lead each
   violation, so they are machine-readable (`violationLocation`).
 
 ## Failure behaviour

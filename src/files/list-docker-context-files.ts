@@ -2,47 +2,47 @@ import { type Dirent, readdirSync } from 'node:fs';
 import { join, posix } from 'node:path';
 
 /**
- * Файлы рабочего дерева, которые `.dockerignore` пускает в контекст сборки.
- * Пути — относительно `root`, через `/`.
+ * Files of the work tree that `.dockerignore` lets into the build context.
+ * Paths are relative to `root`, with `/`.
  *
- * Зачем ФАЙЛЫ, а не правила. Гейт спрашивал git про каждое разрешение
- * `!каталог` целиком: «в каталоге отслеживается хоть что-то». Файл ключа,
- * положенный в `scripts/` и игнорируемый git'ом, уезжал бы в контекст и в слой
- * builder'а при зелёном гейте. Доказывает только
- * перечисление того, что реально попадёт в контекст.
+ * Why FILES and not rules. The gate asked git about every allowance
+ * `!directory` as a whole: "something is tracked in the directory". A key file
+ * put into `scripts/` and ignored by git would go into the context and into the
+ * builder layer with a green gate. Only enumerating what really gets into the context
+ * proves it.
  *
- * Семантика — та же, что у docker (moby/patternmatcher, по нему фильтрует
- * контекст BuildKit):
- *  - пустые строки и `#`-комментарии пропускаются, `!` — исключение
- *    (возврат в контекст), ведущий `/` и `./` снимаются;
- *  - `*` — любые символы кроме `/`, `?` — один такой символ, `**` — любое число
- *    уровней (включая ноль), `\` экранирует следующий символ, `[...]` — класс
- *    символов (диапазоны, `[^...]`; разбор у `compileClass`);
- *  - правило срабатывает на пути или (через результат родителя) на его
- *    каталогах, выигрывает последнее сработавшее — с оговоркой, разобранной у
+ * The semantics are the same as docker's (moby/patternmatcher, which BuildKit uses to filter
+ * the context):
+ *  - empty lines and `#` comments are skipped, `!` is an exception
+ *    (back into the context), a leading `/` and `./` are stripped;
+ *  - `*` is any characters except `/`, `?` is one such character, `**` is any number
+ *    of levels (including zero), `\` escapes the next character, `[...]` is a character
+ *    class (ranges, `[^...]`; parsed by `compileClass`);
+ *  - a rule fires on the path or (through the parent result) on its
+ *    directories; the last one that fired wins, with a caveat explained at
  *    `matchUsingParent`.
- * Совпадение с настоящим docker сверено сборкой, печатающей содержимое
- * контекста (`COPY . /ctx` + `find`), на этом репозитории с подброшенными
- * неотслеживаемыми файлами и на изменённом `.dockerignore` с исключениями
- * через `**`: списки совпали построчно.
+ * The match with real docker was verified by a build that prints the contents of the
+ * context (`COPY . /ctx` + `find`), on this repository with planted
+ * untracked files and on a modified `.dockerignore` with exceptions
+ * through `**`: the lists matched line by line.
  *
- * Исключённый каталог не обходится, если ни одно исключение не может вернуть
- * что-то из его глубины (`mayReturnFrom`, по уровням шаблона). Иначе обход ушёл
- * бы в `node_modules` и `.git` на сотни тысяч записей.
+ * An excluded directory is not walked if no exception can return
+ * anything from deep inside it (`mayReturnFrom`, by pattern levels). Otherwise the walk would go
+ * into `node_modules` and `.git` for hundreds of thousands of entries.
  *
- * Символические ссылки не раскрываются: docker кладёт в контекст саму ссылку.
+ * Symbolic links are not resolved: docker puts the link itself into the context.
  */
 export function listDockerContextFiles(root: string, dockerignore: string): string[] {
   type Compiled = {
     regex: RegExp;
-    /** Класс символов может совпасть с `/`: правило не раскладывается по уровням пути. */
+    /** A character class may match `/`: the rule cannot be split into path levels. */
     crossesSlash: boolean;
   };
   type Rule = Compiled & {
     exception: boolean;
-    /** Уровни шаблона (через `/`) — `null`, если шаблон по уровням не раскладывается. */
+    /** Pattern levels (by `/`), `null` if the pattern cannot be split into levels. */
     segments: Compiled[] | null;
-    /** Номер первого уровня с `**` (дальше — любая глубина) или -1. */
+    /** Index of the first level with `**` (any depth after it) or -1. */
     globstarAt: number;
   };
 
@@ -52,21 +52,21 @@ export function listDockerContextFiles(root: string, dockerignore: string): stri
   };
 
   /**
-   * Класс символов `[...]` с позиции `start` (на `[`) — как его понимает docker.
+   * A character class `[...]` from position `start` (at `[`), as docker understands it.
    *
-   * moby/patternmatcher переносит `[` и `]` в регулярное выражение Go (RE2)
-   * КАК ЕСТЬ, а синтаксис заранее проверяет `filepath.Match(шаблон, ".")`
-   * (ошибка — отказ сборки). Отсюда семантика:
-   *  - `[^…]` — отрицание; `[!…]` — НЕ отрицание, а класс из `!` и прочего
-   *    (`filepath.Match` и RE2 знают только `^`, в отличие от gitignore);
-   *  - диапазоны `a-z`; `\x` — символ `x`;
-   *  - класс НЕ исключает `/`: `[^a]` совпадает и с разделителем (RE2 так же).
-   * Что `filepath.Match` отвергает (пустой класс, `-` или `]` на месте символа,
-   * незакрытый класс) — отказ, как у docker. Формы, где RE2 толкует класс не
-   * как `filepath.Match` (`*` и `?` внутри — moby переписывает их в `[^/]*`
-   * посреди класса; `[:alpha:]`; `\d`, `\w` и прочие буквенные экраны;
-   * перевёрнутый диапазон — ошибка компиляции RE2), — отказ разбора: «не смог
-   * разобрать» не должно стать «совпало как литерал».
+   * moby/patternmatcher carries `[` and `]` into a Go regular expression (RE2)
+   * AS IS, and the syntax is checked beforehand by `filepath.Match(pattern, ".")`
+   * (an error is a build failure). Hence the semantics:
+   *  - `[^…]` is a negation; `[!…]` is NOT a negation but a class of `!` and the rest
+   *    (`filepath.Match` and RE2 know only `^`, unlike gitignore);
+   *  - ranges `a-z`; `\x` is the character `x`;
+   *  - a class does NOT exclude `/`: `[^a]` also matches the separator (as in RE2).
+   * What `filepath.Match` rejects (an empty class, `-` or `]` in a character position,
+   * an unclosed class) is a refusal, as in docker. Forms where RE2 reads a class differently
+   * from `filepath.Match` (`*` and `?` inside: moby rewrites them into `[^/]*`
+   * in the middle of the class; `[:alpha:]`; `\d`, `\w` and other letter escapes;
+   * a reversed range is an RE2 compile error) are a parse refusal: "could not
+   * parse" must not become "matched as a literal".
    */
   const compileClass = (pattern: string, start: number): { source: string; end: number; slash: boolean } => {
     let index = start + 1;
@@ -78,35 +78,35 @@ export function listDockerContextFiles(root: string, dockerignore: string): stri
     const readChar = (): number => {
       let char = pattern[index];
       if (char === undefined || char === '-' || char === ']') {
-        return fail(pattern, 'класс символов не по синтаксису docker (filepath.Match)');
+        return fail(pattern, 'character class does not follow the docker syntax (filepath.Match)');
       }
       if (char === '\\') {
         index += 1;
         char = pattern[index];
         if (char === undefined) {
-          return fail(pattern, 'класс символов не закрыт');
+          return fail(pattern, 'character class is not closed');
         }
         if (/[A-Za-z0-9]/.test(char)) {
           return fail(
             pattern,
-            `экран \\${char} в классе docker толкует как класс RE2 — не поддержан разбором`,
+            `escape \\${char} in a class is read by docker as an RE2 class: not supported by the parser`,
           );
         }
       } else if (char === '*' || char === '?') {
         return fail(
           pattern,
-          `«${char}» внутри класса moby переписывает в подстановку — не поддержан разбором`,
+          `"${char}" inside a class is rewritten by moby into a wildcard: not supported by the parser`,
         );
       } else if (char === '[' && /[:.=]/.test(pattern[index + 1] ?? '')) {
-        return fail(pattern, 'класс POSIX внутри класса символов не поддержан разбором');
+        return fail(pattern, 'POSIX class inside a character class is not supported by the parser');
       }
       const code = char.charCodeAt(0);
       if (code >= 0xd800 && code <= 0xdfff) {
-        return fail(pattern, 'символ вне BMP в классе символов не поддержан разбором');
+        return fail(pattern, 'character outside the BMP in a character class is not supported by the parser');
       }
       index += 1;
       if (pattern[index] === undefined) {
-        return fail(pattern, 'класс символов не закрыт');
+        return fail(pattern, 'character class is not closed');
       }
       return code;
     };
@@ -118,7 +118,7 @@ export function listDockerContextFiles(root: string, dockerignore: string): stri
         high = readChar();
       }
       if (high < low) {
-        fail(pattern, 'диапазон класса символов перевёрнут (RE2 не компилирует)');
+        fail(pattern, 'character class range is reversed (RE2 does not compile it)');
       }
       ranges.push([low, high]);
     }
@@ -155,11 +155,14 @@ export function listDockerContextFiles(root: string, dockerignore: string): stri
         index += 1;
         const escaped = pattern[index];
         if (escaped === undefined) {
-          return fail(pattern, '«\\» в конце шаблона (filepath.Match отвергает)');
+          return fail(pattern, '"\\" at the end of the pattern (filepath.Match rejects it)');
         }
         if (/[A-Za-z0-9]/.test(escaped)) {
-          // moby кладёт `\x` в RE2 как есть: `\d` там — цифра, `\e` — ошибка.
-          return fail(pattern, `экран \\${escaped} docker толкует как класс RE2 — не поддержан разбором`);
+          // moby puts `\x` into RE2 as is: `\d` there is a digit, `\e` is an error.
+          return fail(
+            pattern,
+            `escape \\${escaped} is read by docker as an RE2 class: not supported by the parser`,
+          );
         }
         crossesSlash ||= escaped === '/';
         source += escapeRegex(escaped);
@@ -198,19 +201,19 @@ export function listDockerContextFiles(root: string, dockerignore: string): stri
     });
 
   /**
-   * Исключён ли путь — алгоритмом `MatchesUsingParentResults` из
-   * moby/patternmatcher, которым BuildKit фильтрует контекст при обходе.
+   * Whether a path is excluded, by the `MatchesUsingParentResults` algorithm from
+   * moby/patternmatcher, which BuildKit uses to filter the context during the walk.
    *
-   * Он НЕ равен «последнее правило, совпавшее с путём или родителем»: правило,
-   * пропущенное на родителе (обычное правило не проверяется, пока путь уже
-   * исключён; исключение — пока путь не исключён), записывается родителю как
-   * «не совпало», и на потомках проверяется только против САМОГО пути. Так
-   * `!**\/tsconfig*.json` после `**\/dist` возвращает `dist/lib/tsconfig.json`,
-   * хотя `**\/dist` совпадает с его родителем. Разница поймана сверкой с
-   * настоящим docker, а не чтением документации.
+   * It is NOT equal to "the last rule that matched the path or a parent": a rule
+   * skipped on a parent (a plain rule is not checked while the path is already
+   * excluded; an exception, while the path is not excluded) is recorded for the parent as
+   * "did not match", and on descendants it is checked only against the path ITSELF. So
+   * `!**\/tsconfig*.json` after `**\/dist` returns `dist/lib/tsconfig.json`,
+   * although `**\/dist` matches its parent. The difference was caught by comparing with
+   * real docker, not by reading the documentation.
    *
-   * `parent` — результаты по правилам для родительского каталога; `null` у
-   * записей корня (родителя нет, и проверять родительские пути не у кого).
+   * `parent` holds the per-rule results for the parent directory; `null` for
+   * root entries (there is no parent, and no one to check parent paths for).
    */
   const matchUsingParent = (
     path: string,
@@ -236,18 +239,18 @@ export function listDockerContextFiles(root: string, dockerignore: string): stri
   };
 
   /**
-   * Может ли какое-нибудь исключение вернуть что-то из глубины исключённого
-   * каталога `dir`: совпасть с путём СТРОГО глубже него. Результаты правил на
-   * самом `dir` его потомки наследуют (`matchUsingParent`), поэтому отличиться
-   * от `dir` потомок может только правилом, которое проверяется на нём заново.
+   * Whether some exception can return anything from deep inside the excluded
+   * directory `dir`: match a path STRICTLY deeper than it. Rule results on
+   * `dir` itself are inherited by its descendants (`matchUsingParent`), so a descendant can differ
+   * from `dir` only by a rule that is checked on it anew.
    *
-   * Судится по уровням шаблона: уровень без `**` совпадает ровно с одним уровнем
-   * пути, значит `!*.ts` (один уровень) из `.git` и `node_modules` ничего не
-   * вернёт, и обход туда не идёт. Прежняя проверка по литеральному началу
-   * шаблона (до первой подстановки) у `!*.ts` начала не находила и уводила
-   * обход в `.git` и `node_modules` целиком. Уровень с `**` и шаблон, класс
-   * которого может совпасть с `/`, — консервативно «может»: лишний обход не
-   * меняет ответа по файлам, а пропущенный каталог спрятал бы файл контекста.
+   * Judged by pattern levels: a level without `**` matches exactly one path
+   * level, so `!*.ts` (one level) returns nothing from `.git` and `node_modules`,
+   * and the walk does not go there. The former check by the literal start of the
+   * pattern (up to the first wildcard) found no start in `!*.ts` and led
+   * the walk into `.git` and `node_modules` entirely. A level with `**` and a pattern whose class
+   * may match `/` are conservatively "may": an extra walk does not
+   * change the answer about files, while a skipped directory would hide a context file.
    */
   const mayReturnFrom = (dir: string): boolean => {
     const levels = dir.split('/');

@@ -1,7 +1,7 @@
 /**
- * Аргументы вызова верхнего уровня от `(` на позиции `open` в коде SQL без
- * строк (`masked` разбора): вложенные `(…)` и `[…]` не делят. Каждый —
- * текст без пробелов по краям и позиция начала. `undefined` — скобки не закрыты.
+ * The top-level call arguments from `(` at position `open` in SQL code without
+ * strings (the `masked` of the parse): nested `(…)` and `[…]` do not split. Each one is
+ * the text without surrounding spaces and the start position. `undefined` means the parentheses are not closed.
  */
 export function sqlCallArguments(
   code: string,

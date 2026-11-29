@@ -6,10 +6,10 @@ import type { ArchConfig } from '../types/arch-config.type';
 import type { ParsedTsconfig } from '../types/parsed-tsconfig.type';
 
 /**
- * Разбор tsconfig компилятором — один на все гейты: конфигурация с ошибками
- * (опечатка в опции, пустая выборка `No inputs were found`, битый `extends`) —
- * отказ с текстом ошибок. Прежде выборка проверки типов ошибки разбора
- * пропускала, а программа гейта ошибок отказывала: на один файл было два ответа.
+ * Parsing of tsconfig by the compiler — one for all gates: a configuration with errors
+ * (a typo in an option, an empty sample `No inputs were found`, a broken `extends`) is a
+ * refusal with the error text. Previously the type-check sample skipped parse errors,
+ * while the gate program refused on errors: there were two answers for one file.
  */
 export function parseTsconfig(config: ArchConfig, tsconfig: string): ParsedTsconfig {
   const parsed = ts.getParsedCommandLineOfConfigFile(
@@ -19,14 +19,14 @@ export function parseTsconfig(config: ArchConfig, tsconfig: string): ParsedTscon
       ...ts.sys,
       onUnRecoverableConfigFileDiagnostic: (diagnostic) => {
         throw new Error(
-          `${tsconfig} не читается: ${ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n')}`,
+          `${tsconfig} is not readable: ${ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n')}`,
         );
       },
     },
   );
   if (parsed === undefined || parsed.errors.length > 0) {
     throw new Error(
-      `${tsconfig} разобран с ошибками: ${(parsed?.errors ?? [])
+      `${tsconfig} parsed with errors: ${(parsed?.errors ?? [])
         .map((diagnostic) => ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n'))
         .join('; ')}`,
     );

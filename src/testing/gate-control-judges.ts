@@ -1,11 +1,12 @@
 import type * as Index from '../index';
+import { initControlWorkTree } from '../self-check/init-control-work-tree';
 import type { ArchConfig } from '../types/arch-config.type';
 
 /**
- * Функции оценки, которыми фабрики правил судят контрольные проекты
- * (`GATE_CONTROLS`), — от переданного входа пакета: спека движков TypeScript
- * гоняет их на пакете, загруженном заново с другим компилятором, и список
- * судей один на обе спеки (второй список разошёлся бы с первым).
+ * The evaluation functions with which the rule factories judge the control projects
+ * (`GATE_CONTROLS`), taken from the passed package entry: the TypeScript engines spec
+ * runs them on the package loaded anew with another compiler, and the list of
+ * judges is one for both specs (a second list would drift from the first).
  */
 export const gateControlJudges = (
   api: typeof Index,
@@ -21,6 +22,11 @@ export const gateControlJudges = (
   },
   sessionSettingsUnderPooler: (config) => api.evaluateSessionSettings(config, {}).violations,
   orphanSnapshots: (config) => api.evaluateOrphanSnapshots(config).violations,
+  noForbiddenScripts: (config) => {
+    initControlWorkTree(config.root);
+    return api.evaluateForbiddenScripts(config, { scripts: ['Cyrillic'], allowFiles: ['README.ru.md'] })
+      .violations;
+  },
   podRequirements: (config) =>
     api.evaluatePodRequirements(config, { manifests: ['rendered.yaml'], loadYaml }).violations,
   envInArtifacts: (config) =>
@@ -32,7 +38,7 @@ export const gateControlJudges = (
   constantRelations: (config) =>
     api.evaluateConstantRelations(config, [
       {
-        name: 'контроль',
+        name: 'control',
         greater: { file: 'src/lock.ts', name: 'LOCK_MS' },
         lesser: { file: 'src/task.ts', name: 'TASK_MS' },
         maxRatio: 2,

@@ -5,26 +5,26 @@ import { evaluateMigrationGate } from './evaluate-migration-gate';
 import { REVIEWED_MIGRATION_OPERATIONS } from './reviewed-migration-operations.constant';
 
 /**
- * Разрушающий DDL в миграциях drizzle — только с записью в allowlist:
- * миграция, операция, объекты и причина (expand/contract).
+ * Destructive DDL in drizzle migrations — only with an allowlist entry:
+ * the migration, the operation, the objects and a reason (expand/contract).
  *
- * Почему гейт. Прежняя версия приложения работает рядом до конца деплоя, и
- * миграция не должна ломать её запросы. Сверка со снимком прода ловит
- * изменённый объект, но не спрашивает, переживёт ли его работающий код, а
- * удаление объекта, которого нет в базе спек, не видит вовсе (пример:
- * `DROP INDEX`, объяснённый в сверке со снимком, при зелёной db-спеке
- * мигратора).
+ * Why a gate. The previous version of the application keeps running next to it until the end of the deploy, and
+ * a migration must not break its queries. Comparison with a production snapshot catches
+ * a changed object, but does not ask whether the running code survives it, and
+ * removal of an object that is absent from the spec database it does not see at all (example:
+ * a `DROP INDEX` explained in the snapshot comparison, with a green db spec of the
+ * migrator).
  *
- * Операторы берутся из кусков, которые мигратор отдаёт серверу
- * (readJournaledMigrations), и делятся по `;` верхнего уровня без литералов и
- * комментариев (splitSqlStatements). Таблицы, созданные раньше в той же
- * миграции, копятся по её операторам (createdTableOf) и в следующую миграцию не
- * переходят.
+ * Statements are taken from the chunks that the migrator sends to the server
+ * (readJournaledMigrations), and split by top-level `;` outside literals and
+ * comments (splitSqlStatements). Tables created earlier in the same
+ * migration accumulate over its statements (createdTableOf) and do not carry over to the next
+ * migration.
  *
- * «Не смог классифицировать» и «не смог разобрать SQL» — `unclassified`, а не
- * пропуск, и allowlist их не покрывает: незнакомую форму надо научить
- * классификатор различать, иначе запись «разрешено» означала бы «не смотрели».
- * Журнал, который не прочитан, — `readFailure`, а не пустой список.
+ * "Could not classify" and "could not parse the SQL" are `unclassified`, not a
+ * skip, and the allowlist does not cover them: the classifier has to be taught to distinguish an unknown
+ * form, otherwise an "allowed" entry would mean "not looked at".
+ * A journal that was not read is a `readFailure`, not an empty list.
  */
 export function evaluateDestructiveMigrations(
   options: DestructiveMigrationsOptions,
@@ -32,8 +32,8 @@ export function evaluateDestructiveMigrations(
   return evaluateMigrationGate(options, {
     classify: classifyMigrationStatement,
     operations: REVIEWED_MIGRATION_OPERATIONS,
-    allowlistName: 'allowlist разрушающего DDL',
+    allowlistName: 'destructive DDL allowlist',
     hint: (allowlistPath) =>
-      `Прежняя версия приложения работает рядом до конца деплоя: запись в ${allowlistPath} с причиной, почему она это переживёт, либо разбить на expand/contract`,
+      `The previous version of the application keeps running next to it until the end of the deploy: an entry in ${allowlistPath} with a reason why it survives this, or split into expand/contract`,
   }) as DestructiveMigrationsReport;
 }

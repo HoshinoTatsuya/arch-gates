@@ -1,8 +1,8 @@
 import { deepFreeze } from '../../deep-freeze';
 
-/** Словари разбора вызова jest. */
+/** Dictionaries for parsing a jest call. */
 export const JEST_INVOCATION = {
-  /** Имена файла конфигурации jest в корне пакета. */
+  /** Names of the jest configuration file at the package root. */
   configs: [
     'jest.config.js',
     'jest.config.cjs',
@@ -13,25 +13,25 @@ export const JEST_INVOCATION = {
     'jest.config.json',
   ] as readonly string[],
   /**
-   * Переменные окружения раннера групп и их потолки: `workers` — предел
-   * воркеров правила, `groupTests` — предел тестов в группе. `JEST_GROUP_WORKERS=16
-   * jest-groups …` поднимает 16 воркеров на группу — тот же полный прогон на
-   * все ядра, только по частям.
+   * Environment variables of the group runner and their ceilings: `workers` is the rule's
+   * worker limit, `groupTests` is the limit of tests in a group. `JEST_GROUP_WORKERS=16
+   * jest-groups …` starts 16 workers per group — the same full run on
+   * all cores, only in parts.
    */
   groupEnv: { JEST_GROUP_WORKERS: 'workers', JEST_GROUP_MAX_TESTS: 'groupTests' } as Readonly<
     Record<string, 'workers' | 'groupTests'>
   >,
   /**
-   * Шаблоны выборки, сужающие прогон: позиционные и `--testPathPatterns`.
-   * `--testNamePattern`/`-t` сюда НЕ входит: он фильтрует имена тестов, а
-   * загружает и исполняет каждый файл набора — по нагрузке это полный прогон.
+   * Selection patterns that narrow the run: positional ones and `--testPathPatterns`.
+   * `--testNamePattern`/`-t` does NOT belong here: it filters test names, but
+   * loads and executes every file of the suite — by load it is a full run.
    */
   pathPatternOptions: ['testPathPatterns', 'testPathPattern'] as readonly string[],
-  /** Канонические имена ключей, с которыми jest не запускает тесты. */
+  /** Canonical names of flags with which jest does not run tests. */
   nonRunningOptions: ['version', 'help', 'listTests', 'clearCache', 'showConfig'] as readonly string[],
   /**
-   * Где искать файлы тестов, чтобы проверить, сужает ли шаблон выборку:
-   * имена, которые jest берёт по умолчанию, и `*.db-spec.ts`-подобные.
+   * Where to look for test files to check whether a pattern narrows the selection:
+   * the names jest takes by default, and `*.db-spec.ts`-like ones.
    */
   testFile: /(?:^|\/)__tests__\/|[.-](?:spec|test)\.[cm]?[jt]sx?$/,
 };

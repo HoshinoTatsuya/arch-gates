@@ -3,9 +3,9 @@ import type TS from 'typescript';
 import type { TypeProgram } from '../types/type-program.type';
 
 /**
- * `TypeProgram` из публичного API — обратно в программу компилятора пакета.
- * Объект без проверки типов (свой `{getSourceFiles}`) — отказ, а не ноль
- * находок по типам.
+ * `TypeProgram` from the public API, converted back to a program of the package's compiler.
+ * An object without type checking (a hand-made `{getSourceFiles}`) is refused, not
+ * zero type-based findings.
  */
 export function asTsProgram(program: TypeProgram): TS.Program {
   const candidate = program as TS.Program;
@@ -13,7 +13,7 @@ export function asTsProgram(program: TypeProgram): TS.Program {
     typeof candidate.getTypeChecker !== 'function' ||
     typeof candidate.isSourceFileDefaultLibrary !== 'function'
   ) {
-    throw new Error('не программа компилятора пакета (createProgram): нет проверки типов');
+    throw new Error('not a program of the package compiler (createProgram): no type checking');
   }
   return candidate;
 }

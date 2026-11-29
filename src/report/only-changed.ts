@@ -2,9 +2,9 @@ import type { GateRun } from '../types/gate-run.type';
 import { violationLocation } from './violation-location';
 
 /**
- * Нарушения только в изменённых файлах (`changedFiles`) — для хука,
- * проверяющего правку, а не всё дерево. Нарушение без пути к файлу остаётся:
- * его место не определить, и выбросить его значило бы промолчать.
+ * Violations only in changed files (`changedFiles`) — for a hook
+ * that checks an edit rather than the whole tree. A violation without a file path stays:
+ * its place cannot be determined, and dropping it would mean keeping silent.
  */
 export function onlyChanged(runs: readonly GateRun[], changed: readonly string[]): GateRun[] {
   const files = new Set(changed);

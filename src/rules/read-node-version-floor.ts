@@ -16,53 +16,53 @@ import type { Reading } from '../node-floor/types/reading.type';
 import type { ArchConfig } from '../types/arch-config.type';
 import type { NodePinFileKind } from '../types/node-pin-file-kind.type';
 
-/** Настройки отчёта о поле Node. */
+/** Settings of the Node floor report. */
 export interface NodeVersionFloorOptions {
-  /** Мажор пола. По умолчанию 24. */
+  /** The floor major. 24 by default. */
   readonly floor?: number;
-  /** Разбор YAML проекта (js-yaml `load`): тот же парсер, что у прочих его гейтов. */
+  /** The project's YAML parser (js-yaml `load`): the same parser as in its other gates. */
   readonly loadYaml: (text: string) => unknown;
   /**
-   * Dockerfile'ы, в которых Node нет и быть не должно, — каждый с причиной. Для
-   * них правило обратное: ни закрепления, ни подмены, ни следа Node, npm, pnpm,
-   * yarn, corepack или nodesource в инструкциях. Запись о файле, которого нет,
-   * — нарушение.
+   * Dockerfiles in which there is and must be no Node — each with a reason. For
+   * them the rule is reversed: no pin, no substitution, no trace of Node, npm, pnpm,
+   * yarn, corepack or nodesource in the instructions. An entry about a file that does not exist
+   * is a violation.
    */
   readonly nodeFreeDockerfiles?: Readonly<Record<string, string>>;
   /**
-   * Откуда «файлы, которые гейт может прочитать»:
-   *  - `docker-context` (умолчание) — контекст сборки по `.dockerignore`: спеки
-   *    гоняются и внутри образа CI, где git'а нет, и файл закрепления вне
-   *    контекста там не виден (нарушение `outsideContext`);
-   *  - `repository` — файлы git, а вне рабочего дерева — контекст сборки
-   *    (тесты идут в клоне с git, контекст сверяется с git отдельно).
+   * Where "the files the gate can read" come from:
+   *  - `docker-context` (the default) is the build context by `.dockerignore`: the specs
+   *    also run inside the CI image, where there is no git, and a pin file outside the
+   *    context is not visible there (an `outsideContext` violation);
+   *  - `repository` is the git files, and outside a work tree the build context
+   *    (tests run in a clone with git, the context is compared with git separately).
    */
   readonly contextSource?: 'docker-context' | 'repository';
   /**
-   * Образ compose из переменной, которой CI собирает образ из Dockerfile
-   * репозитория (`-t "$IMAGE_NAME:…" … -f Dockerfile`), — не отказ «имя
-   * образа — переменная»: его Node — Node стадий этого Dockerfile, которые
-   * судятся отдельно. По умолчанию выключено.
+   * A compose image from a variable with which CI builds an image from the repository's
+   * Dockerfile (`-t "$IMAGE_NAME:…" … -f Dockerfile`) is not the refusal "the image
+   * name is a variable": its Node is the Node of the stages of this Dockerfile, which
+   * are judged separately. Off by default.
    */
   readonly exemptCiBuiltImages?: boolean;
   /**
-   * Каталоги (относительно корня), чьи файлы закрепления не судятся: vendored-
-   * пакет клиента со своей политикой Node. Исключение по ПУТИ, как
-   * `ArchConfig.excludeDirs`. По умолчанию пусто — судится всё.
+   * Directories (relative to the root) whose pin files are not judged: a vendored
+   * client package with its own Node policy. The exclusion is by PATH, like
+   * `ArchConfig.excludeDirs`. Empty by default — everything is judged.
    */
   readonly skipDirs?: readonly string[];
   /**
-   * Виды закреплений, которые в репозитории ОБЯЗАНЫ быть: пропажа целого вида
-   * (переименовали каталог CI, сменили формат) иначе выглядела бы как «нарушений
-   * нет». Общий порог `minPins` пропажу одного вида не ловит.
+   * Pin kinds that MUST exist in the repository: the loss of a whole kind
+   * (the CI directory was renamed, the format changed) would otherwise look like "no
+   * violations". The common `minPins` threshold does not catch the loss of one kind.
    */
   readonly requiredPinKinds?: readonly NodePinFileKind[];
 }
 
-/** Чтение одного Dockerfile: закрепления, нарушения и стадии. */
+/** The reading of one Dockerfile: pins, violations and stages. */
 export type DockerfileReading = Reading & { readonly path: string; readonly stages: string[] };
 
-/** CI-конфигурация: образы, джобы, джобы с Node и прочитанные файлы. */
+/** The CI configuration: images, jobs, jobs with Node and the files read. */
 export type CiReading = Reading & {
   seen: number;
   files: string[];
@@ -70,25 +70,25 @@ export type CiReading = Reading & {
   nodeJobs: string[];
 };
 
-/** Отчёт о закреплениях Node репозитория — по видам артефактов. */
+/** The report on the Node pins of a repository — by artifact kind. */
 export interface NodeVersionFloorReport {
   readonly floor: number;
-  /** Файлы, которые гейт может прочитать (см. `contextSource`). */
+  /** The files the gate can read (see `contextSource`). */
   readonly contextFiles: readonly string[];
-  /** Файлы закрепления (по виду имени). */
+  /** Pin files (by the kind of name). */
   readonly pinFiles: readonly string[];
   readonly pinFilesOf: (kind: NodePinFileKind) => string[];
   readonly dockerfiles: readonly DockerfileReading[];
-  /** Dockerfile'ы, где Node обязан быть (все, кроме `nodeFreeDockerfiles`). */
+  /** Dockerfiles where Node must exist (all except `nodeFreeDockerfiles`). */
   readonly nodeDockerfiles: readonly DockerfileReading[];
   readonly rootDockerfile: DockerfileReading | undefined;
   readonly manifests: Reading & { typesDeclared: number; typesLocked: number };
   readonly versionFiles: Reading;
   readonly ci: readonly CiReading[];
   readonly compose: readonly (Reading & { seen: number })[];
-  /** Переменные образов, собираемых CI (`exemptCiBuiltImages`). */
+  /** Variables of the images built by CI (`exemptCiBuiltImages`). */
   readonly builtVariables: readonly string[];
-  /** Нарушения по видам — пустые списки на исправном репозитории. */
+  /** Violations by kind — empty lists on a correct repository. */
   readonly violations: {
     readonly dockerfiles: readonly string[];
     readonly nodeFreeDockerfiles: readonly string[];
@@ -97,35 +97,35 @@ export interface NodeVersionFloorReport {
     readonly ci: readonly string[];
     readonly compose: readonly string[];
     readonly workspaces: readonly string[];
-    /** Файл закрепления вне контекста сборки (только `docker-context`). */
+    /** A pin file outside the build context (only `docker-context`). */
     readonly outsideContext: readonly string[];
     readonly githubActions: readonly string[];
     readonly mise: readonly string[];
     readonly kubernetes: readonly string[];
-    /** Среды функций без образа: serverless.yml, SAM/CloudFormation, Terraform (0.10). */
+    /** Runtimes of functions without an image: serverless.yml, SAM/CloudFormation, Terraform (0.10). */
     readonly serverless: readonly string[];
     readonly circleci: readonly string[];
     readonly jenkins: readonly string[];
     readonly devcontainer: readonly string[];
-    /** Обязательный вид закрепления (`requiredPinKinds`) не найден. */
+    /** A required pin kind (`requiredPinKinds`) was not found. */
     readonly requiredPinKinds: readonly string[];
   };
 }
 
-/** Слияние чтений одного вида. */
+/** Merging of readings of one kind. */
 export const mergeReadings = (readings: readonly Reading[]): Reading => ({
   pins: readings.flatMap((reading) => reading.pins),
   problems: readings.flatMap((reading) => reading.problems),
 });
 
 /**
- * Node не ниже пола во ВСЕХ закреплениях репозитория (правила разбора — у
+ * Node not below the floor in ALL pins of the repository (the parsing rules are in
  * `nodeFloorReaders`).
- * Проект держит только корень, пол, Dockerfile'ы без Node и пороги «выборка не
- * выродилась»; отчёт отдаёт счётчики выборки и нарушения по видам.
+ * The project keeps only the root, the floor, the Dockerfiles without Node and the "the sample did not
+ * degenerate" thresholds; the report returns the sample counters and the violations by kind.
  *
- * Файл, которого нет (в образе CI — не пущен `.dockerignore`), и неразобранный
- * YAML — нарушение своего вида, а не исключение: иначе падал бы весь набор.
+ * A file that does not exist (in the CI image — not let through by `.dockerignore`) and unparsed
+ * YAML are a violation of their kind, not an exception: otherwise the whole suite would fail.
  */
 export function readNodeVersionFloor(
   config: ArchConfig,
@@ -144,27 +144,27 @@ export function readNodeVersionFloor(
     if (hasDockerignore) {
       return listDockerContextFiles(config.root, read('.dockerignore'));
     }
-    // Без .dockerignore образа из репозитория нет (библиотека, serverless):
-    // читаемо всё, что в git. Вне git и без .dockerignore перечня нет вовсе.
+    // Without .dockerignore there is no image from the repository (a library, serverless):
+    // everything in git is readable. Outside git and without .dockerignore there is no list at all.
     if (inGit) {
       return listRepositoryFiles(config.root);
     }
     throw new Error(
-      `${config.root}: нет ни .dockerignore, ни рабочего дерева git — перечень файлов взять неоткуда; ` +
-        'задайте contextSource или запускайте гейт в клоне с git',
+      `${config.root}: neither .dockerignore nor a git work tree — there is nowhere to take the file list from; ` +
+        'set contextSource or run the gate in a clone with git',
     );
   };
   const contextFiles =
     options.contextSource === 'repository' && inGit ? listRepositoryFiles(config.root) : dockerContext();
-  // В рабочем дереве — всё, что есть в репозитории; в образе CI git'а нет, и
-  // перечень — сам контекст (там правило «в контексте» выполнено по построению).
+  // In a work tree it is everything in the repository; in the CI image there is no git, and
+  // the list is the context itself (there the "in the context" rule holds by construction).
   const repositoryFiles = inGit ? listRepositoryFiles(config.root) : contextFiles;
   const skipped = (path: string): boolean =>
     (options.skipDirs ?? []).map(normalizeDir).some((dir) => path === dir || path.startsWith(`${dir}/`));
   /**
-   * Манифест кластера вне каталогов-соглашений (`deploy/app.yaml`) — по
-   * содержимому: `apiVersion:` и `kind:` с начала строки. Прежде такие файлы
-   * не судились вовсе.
+   * A cluster manifest outside the convention directories (`deploy/app.yaml`) is recognised by
+   * its content: `apiVersion:` and `kind:` at the start of a line. Previously such files
+   * were not judged at all.
    */
   const kindOf = (path: string): NodePinFileKind | null => {
     const byName = nodePinFileKindOf(path);
@@ -225,18 +225,18 @@ export function readNodeVersionFloor(
   const nodeFreeViolations = Object.keys(nodeFree).flatMap((path) => {
     const reading = dockerfiles.find((candidate) => candidate.path === path);
     if (reading === undefined) {
-      return [`${path}: записан как Dockerfile без Node, но такого файла нет — запись устарела`];
+      return [`${path}: listed as a Dockerfile without Node, but there is no such file — the entry is stale`];
     }
-    // Комментарии docker выбрасывает — судим только инструкции.
+    // docker drops comments — only instructions are judged.
     const instructions = read(path)
       .split('\n')
       .filter((line) => !/^\s*#/.test(line))
       .join('\n');
     return [
-      ...reading.pins.map((pin) => `${pin.at}: закрепление Node в образе без Node`),
-      ...reading.problems.filter((problem) => !problem.includes('источник Node не определён')),
+      ...reading.pins.map((pin) => `${pin.at}: a Node pin in an image without Node`),
+      ...reading.problems.filter((problem) => !problem.includes('Node source not determined')),
       ...[...instructions.matchAll(readers.NODE_TRACE)].map(
-        ([trace]) => `${path}: след Node в инструкциях — «${trace}»`,
+        ([trace]) => `${path}: a trace of Node in the instructions — "${trace}"`,
       ),
     ];
   });
@@ -278,7 +278,9 @@ export function readNodeVersionFloor(
       devcontainer: violationsOf(readDevcontainers(pinFilesOf('devcontainer'), read, readers.nodeImageMajor)),
       requiredPinKinds: (options.requiredPinKinds ?? [])
         .filter((kind) => pinFilesOf(kind).length === 0)
-        .map((kind) => `вид закрепления «${kind}» обязателен (requiredPinKinds), а файлов этого вида нет`),
+        .map(
+          (kind) => `pin kind "${kind}" is required (requiredPinKinds), but there are no files of this kind`,
+        ),
     },
   };
 }

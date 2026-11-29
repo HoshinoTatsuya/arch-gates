@@ -1,7 +1,7 @@
 /**
- * Свойство конфигурации jest со списком проектов. `maxWorkers` внутри проекта
- * jest не читает: воркеров задаёт глобальная конфигурация (корневая), а
- * `projectConfig` этого поля не несёт (jest-config, `readConfigs`). Поэтому
- * значение под `projects` потолком не считается и с корневым не складывается.
+ * The jest configuration property with the list of projects. jest does not read `maxWorkers` inside a project:
+ * the workers are set by the global (root) configuration, and
+ * `projectConfig` does not carry this field (jest-config, `readConfigs`). So
+ * a value under `projects` does not count as a ceiling and is not added to the root one.
  */
 export const JEST_PROJECTS_PROPERTY = 'projects' as const;

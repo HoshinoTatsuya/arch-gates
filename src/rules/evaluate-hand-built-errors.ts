@@ -10,16 +10,16 @@ import { isProductionFile } from './is-production-file';
 
 const TESTING_DIR = /(^|\/)testing\//;
 
-/** Рабочий код, судимый по умолчанию: не спека и не тестовая обвязка `testing/`. */
+/** Production code judged by default: not a spec and not the `testing/` test harness. */
 export const isJudgedProductionFile = (file: string): boolean =>
   isProductionFile(file) && !TESTING_DIR.test(file);
 
 /**
- * Ошибка, построенная руками, в рабочем коде — только по допущению с причиной.
- * Отказ маршрута клиент обязан получить ошибкой словаря со своим кодом:
- * `new Error(…)` на пути маршрута фильтр отдаёт 500 без текста, и ожидаемый
- * отказ становится «сервис сломан». Допущение объясняет, почему эта ошибка
- * НЕ доходит до провода (фон, тик лидера, страховка инварианта).
+ * An error built by hand in production code — only by an allowance with a reason.
+ * A client must receive a route refusal as a dictionary error with its own code:
+ * `new Error(…)` on a route path is returned by the filter as a 500 without text, and an expected
+ * refusal becomes "the service is broken". The allowance explains why this error
+ * does NOT reach the wire (background work, a leader tick, an invariant safeguard).
  */
 export function evaluateHandBuiltErrors(
   config: ArchConfig,
@@ -27,19 +27,19 @@ export function evaluateHandBuiltErrors(
   options: {
     readonly include?: (file: string) => boolean;
     readonly tsconfig?: string;
-    /** Короткая причина — не причина: «фон» не объясняет, почему ошибка не на проводе. */
+    /** A short reason is not a reason: "background" does not explain why the error is not on the wire. */
     readonly minReasonLength?: number;
   } = {},
 ): GateResult & {
   readonly found: number;
-  /** Судимые файлы, которых программа сборки не видит: их гейт не проверял. */
+  /** Judged files that the build program does not see: the gate did not check them. */
   readonly outsideProgram: readonly string[];
   readonly actual: ReadonlyMap<string, ReadonlyMap<string, number>>;
 } {
   const include = options.include ?? isJudgedProductionFile;
   const minReason = options.minReasonLength ?? 30;
-  // JSON допущений приходит снаружи: запись не той формы (`null`, без `sites`,
-  // счётчик не числом) — необъяснённая, а не TypeError посреди сверки.
+  // The allowance JSON comes from outside: an entry of the wrong shape (`null`, without `sites`,
+  // a counter that is not a number) is unexplained, not a TypeError in the middle of the comparison.
   const malformed = new Set<string>();
   const allowlist: Record<string, { reason: string; sites: Record<string, number> }> = {};
   for (const [file, entry] of Object.entries(rawAllowlist as Readonly<Record<string, unknown>>)) {
@@ -71,14 +71,14 @@ export function evaluateHandBuiltErrors(
   const violations = [...actual].flatMap(([file, sites]) =>
     [...sites]
       .filter(([site, count]) => (allowlist[file]?.sites[site] ?? 0) < count)
-      .map(([site, count]) => `${file} › ${site}: ${count}, допущено ${allowlist[file]?.sites[site] ?? 0}`),
+      .map(([site, count]) => `${file} › ${site}: ${count}, allowed ${allowlist[file]?.sites[site] ?? 0}`),
   );
   const stale = Object.entries(allowlist).flatMap(([file, { sites }]) =>
     Object.entries(sites)
       .filter(([site, count]) => (actual.get(file)?.get(site) ?? 0) < count)
       .map(
         ([site, count]) =>
-          `${file} › ${site}: допущено ${count}, фактически ${actual.get(file)?.get(site) ?? 0}`,
+          `${file} › ${site}: allowed ${count}, actually ${actual.get(file)?.get(site) ?? 0}`,
       ),
   );
   const verdicts = judgeReasons(
@@ -91,7 +91,7 @@ export function evaluateHandBuiltErrors(
 
   return {
     sampleSize: inProgram.size,
-    // Файл вне программы сборки не судится вовсе — «не смог проверить», а не «чисто».
+    // A file outside the build program is not judged at all — "could not check", not "clean".
     outsideProgram: [...production].filter((file) => !inProgram.has(file)),
     found: [...actual.values()].reduce(
       (sum, sites) => sum + [...sites.values()].reduce((a, b) => a + b, 0),

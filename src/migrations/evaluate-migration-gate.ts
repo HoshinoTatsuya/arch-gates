@@ -10,12 +10,12 @@ import { readJournaledMigrations } from './read-journaled-migrations';
 import { splitSqlStatements } from './split-sql-statements';
 
 /**
- * Гейт миграций drizzle с allowlist `[{migration, operation, objects, reason}]`
- * — общий ход для разрушающего (`evaluateDestructiveMigrations`) и блокирующего
- * (`evaluateBlockingMigrations`) DDL: журнал читается мигратором, куски
- * делятся на операторы, `strategy.classify` даёт находки или `unclassified`,
- * находки сверяются с записями. Один ход на оба гейта: второй, написанный
- * копией, разошёлся бы с первым в форме записи и в сообщениях.
+ * The drizzle migration gate with the allowlist `[{migration, operation, objects, reason}]`
+ * — the common course for destructive (`evaluateDestructiveMigrations`) and blocking
+ * (`evaluateBlockingMigrations`) DDL: the journal is read by the migrator, chunks
+ * are split into statements, `strategy.classify` gives findings or `unclassified`,
+ * findings are matched against entries. One course for both gates: a second one, written as a
+ * copy, would drift from the first in the entry shape and in messages.
  */
 export function evaluateMigrationGate(
   options: DestructiveMigrationsOptions,
@@ -50,20 +50,20 @@ export function evaluateMigrationGate(
   readonly repeated: readonly string[];
   readonly invalid: readonly string[];
 } {
-  /** Ключ находки и записи allowlist. */
+  /** Key of a finding and of an allowlist entry. */
   const keyOf = (migration: string, operation: string, object: string): string =>
     `${migration} · ${operation} · ${object}`;
 
-  /** Короткий текст оператора для сообщения. */
+  /** Short statement text for a message. */
   const excerpt = (text: string): string => {
     const limit = DESTRUCTIVE_MIGRATION_DEFAULTS.excerptLength;
     return text.length > limit ? `${text.slice(0, limit - 3)}…` : text;
   };
 
   /**
-   * Запись allowlist, приведённая к форме. Поле не той формы — нарушение, а не
-   * падение: объекты — только строки (нестроковый объект ключом не становится).
-   * Не объект — null и одно нарушение.
+   * An allowlist entry brought to shape. A field of the wrong shape is a violation, not a
+   * crash: objects are only strings (a non-string object does not become a key).
+   * Not an object — null and one violation.
    */
   const readEntry = (
     raw: unknown,
@@ -71,14 +71,14 @@ export function evaluateMigrationGate(
     problems: string[],
   ): DestructiveMigrationAllowlistEntry | null => {
     if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
-      problems.push(`#${index}: запись не объект`);
+      problems.push(`#${index}: entry is not an object`);
       return null;
     }
     const record: Partial<Record<keyof DestructiveMigrationAllowlistEntry, unknown>> = raw;
     const text = (field: 'migration' | 'operation' | 'reason'): string => {
       const value = record[field];
       if (typeof value !== 'string') {
-        problems.push(`#${index}: поле ${field} не строка`);
+        problems.push(`#${index}: field ${field} is not a string`);
         return '';
       }
       return value;
@@ -87,12 +87,12 @@ export function evaluateMigrationGate(
     const operation = text('operation');
     const reason = text('reason');
     if (!Array.isArray(record.objects)) {
-      problems.push(`#${index}: поле objects не массив`);
+      problems.push(`#${index}: field objects is not an array`);
     }
     const rawObjects: readonly unknown[] = Array.isArray(record.objects) ? record.objects : [];
     const objects = rawObjects.filter((object): object is string => typeof object === 'string');
     if (objects.length !== rawObjects.length) {
-      problems.push(`#${index}: объект не строка`);
+      problems.push(`#${index}: object is not a string`);
     }
     return { migration, operation, objects, reason };
   };
@@ -117,15 +117,15 @@ export function evaluateMigrationGate(
 
   for (const migration of migrations) {
     let doBlocks = 0;
-    // Таблицы, созданные раньше в этой миграции: ограничение на них прежнюю
-    // версию не задевает (classifyAlterTableAction).
+    // Tables created earlier in this migration: a constraint on them does not affect
+    // the previous version (classifyAlterTableAction).
     const createdTables = new Set<string>();
     for (const chunk of migration.chunks) {
       let statements: SqlStatement[] = [];
       try {
         statements = splitSqlStatements(chunk);
       } catch (error) {
-        unclassified.push(`${migration.tag}: SQL не разобран — ${failureText(error)}`);
+        unclassified.push(`${migration.tag}: SQL not parsed — ${failureText(error)}`);
       }
       for (const statement of statements) {
         statementCount += 1;
@@ -157,13 +157,13 @@ export function evaluateMigrationGate(
   const invalid: string[] = [];
   const rawEntries: readonly unknown[] = Array.isArray(options.allowlist) ? options.allowlist : [];
   if (!Array.isArray(options.allowlist)) {
-    invalid.push('allowlist не массив записей');
+    invalid.push('allowlist is not an array of entries');
   }
 
   const tags = migrations.map((migration) => migration.tag);
   const operations: readonly string[] = strategy.operations;
-  // Причины длиннее порога — на суд заглушек и совпадений (`judgeReasons`):
-  // одна фраза у записей разных миграций не объясняет ни одну.
+  // Reasons longer than the threshold go to the judge of placeholders and duplicates (`judgeReasons`):
+  // one phrase on entries of different migrations explains none of them.
   const longReasons: Array<readonly [string, string]> = [];
   const entries = rawEntries.flatMap((raw, index) => {
     const entry = readEntry(raw, index, invalid);
@@ -171,14 +171,16 @@ export function evaluateMigrationGate(
       return [];
     }
     invalid.push(
-      ...(tags.includes(entry.migration) ? [] : [`#${index}: миграции «${entry.migration}» нет в журнале`]),
+      ...(tags.includes(entry.migration)
+        ? []
+        : [`#${index}: migration "${entry.migration}" is not in the journal`]),
       ...(operations.includes(entry.operation)
         ? []
-        : [`#${index}: операция «${entry.operation}» не известна`]),
-      ...(entry.objects.length > 0 ? [] : [`#${index}: пустой список объектов`]),
+        : [`#${index}: operation "${entry.operation}" is not known`]),
+      ...(entry.objects.length > 0 ? [] : [`#${index}: empty list of objects`]),
       ...(entry.reason.trim().length >= minReasonLength
         ? []
-        : [`#${index}: причина короче ${minReasonLength} знаков`]),
+        : [`#${index}: reason is shorter than ${minReasonLength} characters`]),
     );
     if (entry.reason.trim().length >= minReasonLength) {
       longReasons.push([`#${index}`, entry.reason]);
@@ -197,11 +199,11 @@ export function evaluateMigrationGate(
     .filter((finding) => !allowed.includes(keyOf(finding.migration, finding.operation, finding.object)))
     .map(
       (finding) =>
-        `${keyOf(finding.migration, finding.operation, finding.object)} — «${finding.statement}». ${strategy.hint(allowlistPath)}`,
+        `${keyOf(finding.migration, finding.operation, finding.object)} — "${finding.statement}". ${strategy.hint(allowlistPath)}`,
     );
 
-  // Запись, которой ничего не соответствует, прячет следующее нарушение с тем
-  // же ключом.
+  // An entry that matches nothing hides the next violation with the same
+  // key.
   const stale = allowed.filter((key) => !found.includes(key));
   const repeated = allowed.filter((key, index) => allowed.indexOf(key) !== index);
 

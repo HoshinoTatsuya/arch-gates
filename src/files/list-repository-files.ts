@@ -3,16 +3,16 @@ import { statSync } from 'node:fs';
 import { join } from 'node:path';
 
 /**
- * Файлы репозитория: в индексе git плюс не в индексе, но и не игнорируемые
- * (`git ls-files --cached --others --exclude-standard`) — то, что уедет или
- * может уехать в свежий клон. Пути — относительно корня, через `/`.
+ * Repository files: in the git index plus not in the index but not ignored either
+ * (`git ls-files --cached --others --exclude-standard`): what goes or
+ * may go into a fresh clone. Paths are relative to the root, with `/`.
  *
- * Только то, что есть на диске: файл, удалённый и ещё не закоммиченный, git
- * по-прежнему перечисляет, а прочитать его нельзя — «не смог прочитать»
- * выглядел бы поломкой гейта, а не ответом.
+ * Only what exists on disk: a file deleted and not yet committed is still
+ * listed by git, but it cannot be read: "could not read" would
+ * look like a broken gate rather than an answer.
  *
- * Работает только в рабочем дереве git (isInsideGitWorkTree). Внутри образа CI
- * git'а нет, и там вызывающий берёт перечисление контекста сборки.
+ * Works only in a git work tree (isInsideGitWorkTree). Inside a CI image
+ * there is no git, and there the caller takes the build context enumeration.
  */
 export function listRepositoryFiles(root: string): string[] {
   const listed = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], {

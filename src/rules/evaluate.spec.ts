@@ -10,10 +10,10 @@ import { evaluateWallClockInSpecs } from './evaluate-wall-clock-in-specs';
 import { isProductionFile, isSpecFile } from './is-production-file';
 
 /**
- * Каждая фикстура несёт И разрешённый, И запрещённый случай: гейт, которому
- * показали только чистое дерево, зелен при любой реализации.
+ * Each fixture carries BOTH an allowed AND a forbidden case: a gate that was
+ * shown only a clean tree is green with any implementation.
  */
-describe('evaluate*: правила на проекте-фикстуре', () => {
+describe('evaluate*: rules on a fixture project', () => {
   const project = fixtureProject({
     'src/one.ts': 'export class One {}\n',
     'src/two.ts': 'export class A {}\nexport const b = 1;\n',
@@ -30,15 +30,15 @@ describe('evaluate*: правила на проекте-фикстуре', () =>
       "const row = { createdAt: new Date() };\nit('x', () => expect(row).toBeDefined());\n",
     'src/empty/nested': null,
     'src/full/file.ts': 'export const only = 1;\n',
-    // Директива собрана из частей: целиком она была бы находкой гейта в самой этой спеке.
+    // The directive is assembled from parts: as a whole it would be a finding of the gate in this very spec.
     'src/suppressed.ts': `// @ts-${'ignore'}\nexport const s: number = "x" as never;\n`,
-    'src/allowed.ts': '// @ts-expect-error — тип отвергает значение\nexport const t: number = "x";\n',
+    'src/allowed.ts': '// @ts-expect-error — the type rejects the value\nexport const t: number = "x";\n',
     'tsconfig.json': JSON.stringify({ compilerOptions: { strict: true }, include: ['src'] }),
   });
   const config = { root: project.root, excludeDirs: ['src/package'] };
   afterAll(() => project.cleanup());
 
-  it('выборка: .ts без .d.ts и node_modules; исключение — по ПУТИ, а не по имени каталога', () => {
+  it('the sample: .ts without .d.ts and node_modules; the exclusion is by PATH, not by directory name', () => {
     const files = listSourceFiles(config);
     expect(files).toContain('src/deep/package/kept.ts');
     expect(files).not.toContain('src/package/vendored.ts');
@@ -46,14 +46,14 @@ describe('evaluate*: правила на проекте-фикстуре', () =>
     expect(files).not.toContain('src/types.d.ts');
   });
 
-  /** Аудит 15.11.2026: `./src/package/` исключался в обходе пустых каталогов и судился в выборке. */
-  it('excludeDirs в любой записи (`./`, `/` в конце) — тот же каталог, что и без них', () => {
+  /** Audit 15.11.2026: `./src/package/` was excluded in the empty directory walk and judged in the sample. */
+  it('excludeDirs in any notation (`./`, a trailing `/`) is the same directory as without them', () => {
     expect(listSourceFiles({ ...config, excludeDirs: ['./src/package/'] })).toEqual(listSourceFiles(config));
     expect(listSourceFiles({ ...config, excludeDirs: [] })).toContain('src/package/vendored.ts');
   });
 
-  /** Аудит 15.11.2026: выборка по ФС судила кодоген и `dist`, которых нет в git. */
-  it('selection git: игнорируемое не судится, неотслеживаемое — судится; вне git — отказ', () => {
+  /** Audit 15.11.2026: the file system sample judged codegen and `dist`, which are not in git. */
+  it('selection git: the ignored is not judged, the untracked is judged; outside git it is a refusal', () => {
     const layout = fixtureProject({
       '.gitignore': 'src/generated/\n',
       'src/a.ts': 'export const a = 1;\n',
@@ -62,7 +62,7 @@ describe('evaluate*: правила на проекте-фикстуре', () =>
     });
     try {
       expect(() => listSourceFiles({ root: layout.root, selection: 'git' })).toThrow(
-        /рабочего дерева git нет/,
+        /there is no git work tree/,
       );
       execFileSync('git', ['init', '-q'], { cwd: layout.root });
       execFileSync('git', ['add', 'src/a.ts', '.gitignore'], { cwd: layout.root });
@@ -77,17 +77,17 @@ describe('evaluate*: правила на проекте-фикстуре', () =>
     }
   });
 
-  it('каталог исходников, которого нет, — отказ, а не пустая выборка', () => {
+  it('a source directory that does not exist is a refusal, not an empty sample', () => {
     expect(() => listSourceFiles({ ...config, sourceRoots: ['scr'] })).toThrow('scr');
   });
 
-  it('спеки и рабочий код различаются по суффиксу', () => {
+  it('specs and production code are told apart by the suffix', () => {
     expect(['a.spec.ts', 'a.db-spec.ts', 'a.redis.spec.ts', 'a.e2e-spec.ts'].every(isSpecFile)).toBe(true);
     expect(['a.ts', 'spec-helper.ts', 'a.specs.ts'].every(isProductionFile)).toBe(true);
   });
 
-  describe('один файл — одна сущность', () => {
-    it('находит две сущности и export default выражения; реэкспорт имени — не сущность', () => {
+  describe('one file — one entity', () => {
+    it('finds two entities and export default of an expression; a re-export of a name is not an entity', () => {
       const result = evaluateOneDeclarationPerFile(config, {});
       expect(result.violations).toEqual([
         'src/deep/package/kept.ts: const:a, const:b',
@@ -97,13 +97,13 @@ describe('evaluate*: правила на проекте-фикстуре', () =>
       expect(result.sampleSize).toBeGreaterThan(5);
     });
 
-    it('допущение покрывает файл; устаревшее и необъяснённое — названы', () => {
+    it('an allowance covers a file; a stale and an unexplained one are named', () => {
       const result = evaluateOneDeclarationPerFile(
         config,
         normalizeAllowlist(
           {
             'src/two.ts': 2,
-            'src/three.ts': { count: 2, reason: 'клиент из выражения: объект экспорта по умолчанию' },
+            'src/three.ts': { count: 2, reason: 'a client from an expression: the default export object' },
             'src/deep/package/kept.ts': { count: 2, reason: ' ' },
             'src/one.ts': 2,
           },
@@ -111,45 +111,48 @@ describe('evaluate*: правила на проекте-фикстуре', () =>
         ),
       );
       expect(result.violations).toEqual([]);
-      expect(result.stale).toEqual(['src/one.ts: допущено 2, найдено 0']);
+      expect(result.stale).toEqual(['src/one.ts: allowed 2, found 0']);
       expect(result.unexplained).toEqual(['src/deep/package/kept.ts']);
     });
 
-    it('допущено меньше, чем найдено, — нарушение', () => {
+    it('allowed fewer than found is a violation', () => {
       const result = evaluateOneDeclarationPerFile(config, normalizeAllowlist({ 'src/two.ts': 1 }));
       expect(result.violations).toContain('src/two.ts: class:A, const:b');
     });
   });
 
-  describe('спеки без стенных часов', () => {
-    it('замер найден, фикстура с моментом — нет; рабочий код не судится', () => {
+  describe('specs without the wall clock', () => {
+    it('a measurement is found, a fixture with an instant is not; production code is not judged', () => {
       const result = evaluateWallClockInSpecs(config, {});
       expect(result.violations).toEqual(['src/timing.spec.ts:2: Date.now() - started']);
       expect(result.sampleSize).toBe(3);
     });
 
-    it('допущение с причиной покрывает замер', () => {
+    it('an allowance with a reason covers a measurement', () => {
       const result = evaluateWallClockInSpecs(config, {
-        'src/timing.spec.ts': { count: 1, reason: 'событие от другого процесса: замер его задержки' },
+        'src/timing.spec.ts': {
+          count: 1,
+          reason: 'an event from another process: a measurement of its delay',
+        },
       });
       expect(result.violations).toEqual([]);
       expect(result.stale).toEqual([]);
     });
   });
 
-  it('пустой каталог назван ВЕРХНИМ путём, один раз', () => {
+  it('an empty directory is named by its TOP path, once', () => {
     const { violations, visited } = evaluateEmptyDirectories(config);
-    expect(violations).toEqual(['src/empty — пустой каталог: в поддереве нет ни одного файла']);
+    expect(violations).toEqual(['src/empty — empty directory: no files in the subtree']);
     expect(visited).toBeGreaterThan(3);
   });
 
   /**
-   * 0.5.0: `respectExcludeDirs` — исключённый каталог не обходится и здесь, и
-   * наполняет родителя (как node_modules). В фикстуре пустой каталог и внутри
-   * исключённого `src/package`, и вне его: снятие пропуска красит первый,
-   * снятие опции — второй никогда.
+   * 0.5.0: `respectExcludeDirs` — an excluded directory is not walked here either, and
+   * it fills its parent (like node_modules). The fixture has an empty directory both inside
+   * the excluded `src/package` and outside it: removing the skip colours the first one,
+   * removing the option never colours the second.
    */
-  it('respectExcludeDirs: пустое внутри excludeDirs не судится, вне — судится; по умолчанию — прежний ответ', () => {
+  it('respectExcludeDirs: an empty one inside excludeDirs is not judged, outside it is; by default the previous answer', () => {
     const layout = fixtureProject({
       'src/a.ts': 'export const a = 1;\n',
       'src/package/client/empty': null,
@@ -165,53 +168,53 @@ describe('evaluate*: правила на проекте-фикстуре', () =>
         excludeDirs: ['src/package', './src/vendor-only/package/', 'lib/gen', 'other/x'],
       };
       expect(evaluateEmptyDirectories(base).violations).toEqual([
-        'src/lone — пустой каталог: в поддереве нет ни одного файла',
-        'src/package — пустой каталог: в поддереве нет ни одного файла',
-        'src/vendor-only — пустой каталог: в поддереве нет ни одного файла',
-        'lib/gen — пустой каталог: в поддереве нет ни одного файла',
+        'src/lone — empty directory: no files in the subtree',
+        'src/package — empty directory: no files in the subtree',
+        'src/vendor-only — empty directory: no files in the subtree',
+        'lib/gen — empty directory: no files in the subtree',
       ]);
       expect(evaluateEmptyDirectories(base, { respectExcludeDirs: true }).violations).toEqual([
-        'src/lone — пустой каталог: в поддереве нет ни одного файла',
+        'src/lone — empty directory: no files in the subtree',
       ]);
     } finally {
       layout.cleanup();
     }
   });
 
-  it('подавление проверки типов: ts-ignore найден, ts-expect-error разрешён', () => {
+  it('type-check suppression: ts-ignore is found, ts-expect-error is allowed', () => {
     const { violations, filesByConfig } = evaluateTypeCheckSuppressions(config, ['tsconfig.json']);
     expect(violations).toEqual(['src/suppressed.ts:1']);
     expect(filesByConfig['tsconfig.json']).toContain('src/allowed.ts');
   });
 
   /**
-   * Внешний аудит 14.11.2026: файл, который конфигурация называет, а прочитать
-   * нельзя, ронял гейт стеком (ENOENT). Теперь — нарушение по файлу; читаемый
-   * файл той же конфигурации судится как прежде.
+   * External audit 14.11.2026: a file that the configuration names but that cannot be
+   * read brought the gate down with a stack (ENOENT). Now it is a violation per file; a readable
+   * file of the same configuration is judged as before.
    */
-  it('файл конфигурации, который не прочитан, — нарушение «не прочитан», а не исключение', () => {
+  it('a configuration file that was not read is a "not read" violation, not an exception', () => {
     const named = fixtureProject({
       'tsconfig.json': JSON.stringify({ files: ['src/gone.ts', 'src/kept.ts'] }),
       'src/kept.ts': `// ${['@ts', 'nocheck'].join('-')}\nexport const k = 1;\n`,
     });
     try {
       const { violations } = evaluateTypeCheckSuppressions({ root: named.root }, ['tsconfig.json']);
-      expect(violations).toEqual(['src/gone.ts: файл проверки типов не прочитан (ENOENT)', 'src/kept.ts:1']);
+      expect(violations).toEqual(['src/gone.ts: type-check file not read (ENOENT)', 'src/kept.ts:1']);
     } finally {
       named.cleanup();
     }
   });
 
-  it('нечитаемая конфигурация tsconfig — отказ, а не пустая выборка', () => {
+  it('an unreadable tsconfig is a refusal, not an empty sample', () => {
     expect(() => evaluateTypeCheckSuppressions(config, ['missing.json'])).toThrow();
   });
 
   /**
-   * Аудит 15.11.2026: `exclude` в tsconfig — подавление проверки на каталог,
-   * и гейт его не видел. Исходник вне всех конфигураций — находка; допущение с
-   * причиной её снимает; устаревшее и короткое — отдельные ответы.
+   * Audit 15.11.2026: `exclude` in tsconfig is a check suppression for a directory,
+   * and the gate did not see it. A source outside all configurations is a finding; an allowance with
+   * a reason lifts it; a stale and a short one are separate answers.
    */
-  it('исходник вне всех tsconfig — непроверяемый; допущение с причиной, устаревшее и необъяснённое', () => {
+  it('a source outside all tsconfigs is unchecked; an allowance with a reason, a stale and an unexplained one', () => {
     const layout = fixtureProject({
       'tsconfig.json': JSON.stringify({ include: ['src'], exclude: ['src/legacy', 'src/**/*.spec.ts'] }),
       'tsconfig.spec.json': JSON.stringify({ include: ['src/**/*.spec.ts'] }),
@@ -238,9 +241,9 @@ describe('evaluate*: правила на проекте-фикстуре', () =>
         undefined,
         {
           allowUnchecked: {
-            'src/legacy/': 'выведен из сборки до удаления, код не исполняется нигде',
-            'src/gone': 'каталог удалён — записи нечего прятать, она устарела',
-            'src/a.ts': 'коротко',
+            'src/legacy/': 'taken out of the build until removal, the code is not executed anywhere',
+            'src/gone': 'the directory is deleted — the entry has nothing to hide, it is stale',
+            'src/a.ts': 'short',
           },
         },
       );
@@ -258,14 +261,14 @@ describe('evaluate*: правила на проекте-фикстуре', () =>
     }
   });
 
-  it('tsconfig с ошибкой разбора — отказ и для выборки проверки типов (как у программы гейтов)', () => {
+  it('a tsconfig with a parse error is a refusal for the type-check sample too (as for the gate program)', () => {
     const broken = fixtureProject({
-      'tsconfig.json': JSON.stringify({ compilerOptions: { strict: 'да' }, include: ['src'] }),
+      'tsconfig.json': JSON.stringify({ compilerOptions: { strict: 'yes' }, include: ['src'] }),
       'src/a.ts': 'export const a = 1;\n',
     });
     try {
       expect(() => evaluateTypeCheckSuppressions({ root: broken.root }, ['tsconfig.json'])).toThrow(
-        /tsconfig\.json разобран с ошибками/,
+        /tsconfig\.json parsed with errors/,
       );
     } finally {
       broken.cleanup();

@@ -4,11 +4,11 @@ import { join } from 'node:path';
 import { JEST_INVOCATION } from './jest-invocation.constant';
 
 /**
- * Абсолютные пути файлов, похожих на тесты (JEST_INVOCATION.testFile), под
- * корнем — без `node_modules`, `.git`, `dist`, `coverage` и `skipDirs` (от
- * корня, через `/`). Нужны, чтобы проверить ЗНАЧЕНИЕ шаблона выборки: шаблон,
- * которому отвечает каждый тест проекта (`jest spec`, `jest '\.ts$'`), не
- * сужает прогон, хоть и выглядит путём.
+ * Absolute paths of files that look like tests (JEST_INVOCATION.testFile) under
+ * the root — without `node_modules`, `.git`, `dist`, `coverage` and `skipDirs` (from
+ * the root, with `/`). They are needed to check the VALUE of a selection pattern: a pattern
+ * that every test of the project matches (`jest spec`, `jest '\.ts$'`) does not
+ * narrow the run, even though it looks like a path.
  */
 export function listTestFiles(root: string, skipDirs: readonly string[]): string[] {
   const skipped = new Set(skipDirs);

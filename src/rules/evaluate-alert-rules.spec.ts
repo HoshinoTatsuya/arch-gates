@@ -6,10 +6,10 @@ import { evaluateAlertRules } from './evaluate-alert-rules';
 const { load } = createRequire(__filename)('js-yaml') as { load: (text: string) => unknown };
 
 /**
- * Урок «файл правил Prometheus отвергается целиком»: покрытие и синтаксис —
- * разные утверждения. promtool здесь — подделка с тем же контрактом (код 0 —
- * правила разобраны, иначе текст ошибки): настоящий promtool в окружении
- * сборки пакета не стоит, и на нём гейт НЕ проверен.
+ * The lesson "a Prometheus rules file is rejected as a whole": coverage and syntax are
+ * different assertions. promtool here is a fake with the same contract (code 0 —
+ * the rules are parsed, otherwise the error text): the real promtool is not installed in the
+ * package build environment, and the gate is NOT checked against it.
  */
 describe('evaluateAlertRules', () => {
   const project = fixtureProject({
@@ -19,7 +19,7 @@ describe('evaluateAlertRules', () => {
       "export const latency = new Histogram({ name: 'job_latency_seconds', help: 'x' });",
       "export const seen = meter.createCounter('queue.task.seen');",
       "export const quiet = new Counter({ name: 'debug_events_total', help: 'x' });",
-      // Префикс чужой метрики (`jobs_failed_total`), а не она сама с суффиксом: не покрыта.
+      // A prefix of another metric (`jobs_failed_total`), not that metric itself with a suffix: not covered.
       "export const jobs = new Counter({ name: 'jobs', help: 'x' });",
       "export const dynamic = new Counter({ name: PREFIX + 'x', help: 'x' });",
       'declare const meter: { createCounter(name: string): unknown };',
@@ -46,14 +46,14 @@ describe('evaluateAlertRules', () => {
   afterAll(() => project.cleanup());
   const fake = [process.execPath, 'fake-promtool.cjs'];
 
-  it('метрика без правила — непокрытая; «только наблюдение» с причиной её снимает; имя не литералом — проблема', () => {
+  it('a metric without a rule is uncovered; "observe only" with a reason lifts it; a name that is not a literal is a problem', () => {
     const result = evaluateAlertRules(
       { root: project.root },
       {
         rulesFiles: ['deploy/rules.yml'],
         loadYaml: load,
         promtool: fake,
-        observeOnly: { debug_events_total: 'отладочный счётчик, решения по нему не принимаются' },
+        observeOnly: { debug_events_total: 'a debug counter, no decisions are made from it' },
       },
     );
     expect(result.metrics).toEqual([
@@ -66,7 +66,7 @@ describe('evaluateAlertRules', () => {
     expect(result.rules).toBe(2);
     expect(result.uncovered).toEqual(['jobs', 'queue_task_seen']);
     expect(result.problems).toEqual([
-      'src/metrics.ts:7: имя метрики не литералом — покрытие правилами не проверить',
+      'src/metrics.ts:7: the metric name is not a literal — rule coverage cannot be checked',
     ]);
     expect({ stale: result.stale, unexplained: result.unexplained, syntax: result.syntax }).toEqual({
       stale: [],
@@ -75,7 +75,7 @@ describe('evaluateAlertRules', () => {
     });
   });
 
-  it('устаревшая и короткая запись «только наблюдение» — отдельные ответы', () => {
+  it('a stale and a short "observe only" entry are separate answers', () => {
     const result = evaluateAlertRules(
       { root: project.root },
       {
@@ -83,8 +83,8 @@ describe('evaluateAlertRules', () => {
         loadYaml: load,
         promtool: fake,
         observeOnly: {
-          jobs_failed_total: 'покрыта правилом — запись лишняя и устарела',
-          gone_total: 'коротко',
+          jobs_failed_total: 'covered by a rule — the entry is extra and stale',
+          gone_total: 'short',
         },
       },
     );
@@ -94,7 +94,7 @@ describe('evaluateAlertRules', () => {
     });
   });
 
-  it('синтаксис: ошибка promtool — failed с текстом; promtool не найден — unchecked, а не ok', () => {
+  it('syntax: a promtool error is failed with the text; promtool not found is unchecked, not ok', () => {
     const failed = evaluateAlertRules(
       { root: project.root },
       {
@@ -109,11 +109,11 @@ describe('evaluateAlertRules', () => {
     });
     const missing = evaluateAlertRules(
       { root: project.root },
-      { rulesFiles: ['deploy/rules.yml'], loadYaml: load, promtool: ['promtool-которого-нет'] },
+      { rulesFiles: ['deploy/rules.yml'], loadYaml: load, promtool: ['promtool-that-does-not-exist'] },
     );
     expect({ syntax: missing.syntax, output: missing.syntaxOutput }).toEqual({
       syntax: 'unchecked',
-      output: 'promtool-которого-нет не найден — синтаксис правил НЕ проверен',
+      output: 'promtool-that-does-not-exist not found — the rule syntax is NOT checked',
     });
   });
 });

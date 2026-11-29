@@ -13,15 +13,15 @@ import type { ReasonedAllowlist } from '../types/reasoned-allowlist.type';
 import { isProductionFile } from './is-production-file';
 
 /**
- * Сессионное состояние, переживающее транзакцию, в рабочем коде, который
- * ходит в базу через пулер (класс — `SESSION_SQL_FORMS`): `SET`/`RESET` без
- * LOCAL, `set_config` без доказанного `is_local = true`, временные объекты
- * без `ON COMMIT DROP`, курсор `WITH HOLD`, `PREPARE`, `LISTEN`, сессионные
- * advisory-локи — значение уезжает соседнему клиенту соединения. Судятся
- * исходники TypeScript (литералы, шаблоны, конкатенация) и файлы `.sql` под
- * каталогами исходников; выборка — их число. Что гейт не разобрал — находка
- * «не разобрано», а не пропуск. Допущение — `{файл: {count, reason}}`
- * (например, код, который держит выделенное соединение мимо пулера).
+ * Session state that outlives the transaction in production code that
+ * goes to the database through a pooler (the class is `SESSION_SQL_FORMS`): `SET`/`RESET` without
+ * LOCAL, `set_config` without a proven `is_local = true`, temporary objects
+ * without `ON COMMIT DROP`, a `WITH HOLD` cursor, `PREPARE`, `LISTEN`, session
+ * advisory locks — the value moves to the neighbouring client of the connection. Judged are
+ * TypeScript sources (literals, templates, concatenation) and `.sql` files under
+ * the source directories; the sample is their count. What the gate did not parse is a
+ * "not parsed" finding, not a skip. An allowance is `{file: {count, reason}}`
+ * (for example, code that holds a dedicated connection bypassing the pooler).
  */
 export function evaluateSessionSettings(
   config: ArchConfig,
@@ -51,7 +51,8 @@ export function evaluateSessionSettings(
       allowlist,
       (file, sites) =>
         sites.map(
-          (site) => `${file}:${site.line}: ${site.form}: «${site.text}» — под пулером уезжает соседу`,
+          (site) =>
+            `${file}:${site.line}: ${site.form}: "${site.text}" — under a pooler it moves to a neighbour`,
         ),
       minReasonLength,
     ),

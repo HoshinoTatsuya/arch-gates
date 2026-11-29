@@ -1,8 +1,8 @@
 import type { SiteAllowlist } from '../types/site-allowlist.type';
 
 /**
- * Понижение допущений по местам: каждое место — до факта (только вниз), места с
- * нулём и файлы без мест уходят, причины сохраняются. Новых мест команда не вносит.
+ * Lowering of allowances per site: each site goes down to the actual value (only down), sites with
+ * zero and files without sites go away, reasons are kept. The command does not add new sites.
  */
 export function lowerSiteAllowlist(
   allowlist: SiteAllowlist,

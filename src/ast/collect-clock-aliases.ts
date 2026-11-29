@@ -4,17 +4,17 @@ import { asTsSourceFile } from './as-ts-source-file';
 import { ts } from './typescript-api';
 
 /**
- * Псевдонимы часов в файле: локальное имя → каноническое (`perf` →
- * `performance`, `hrtime` → `process.hrtime`, `now` → `Date.now`; `''` — имя
- * пространства импорта, которое снимается: `ph.performance.now` →
- * `performance.now`). Источники:
+ * Clock aliases in a file: local name → canonical one (`perf` →
+ * `performance`, `hrtime` → `process.hrtime`, `now` → `Date.now`; `''` is the name
+ * of an import namespace, which is stripped: `ph.performance.now` →
+ * `performance.now`). Sources:
  *  - `import { performance as perf } from 'node:perf_hooks'`, `import * as ph`;
  *  - `import { hrtime } from 'node:process'`, `import proc from 'process'`;
  *  - `const { performance: p } = require('perf_hooks')`;
  *  - `const perf = performance`, `const now = Date.now`, `const { now } = Date`.
- * Прежде `perf.now()` и `hrtime.bigint()` замером не считались — спека мерила
- * длительность стенными часами мимо гейта. Затенение не разбирается: ошибка
- * только в сторону лишней находки, как у всего правила.
+ * Previously `perf.now()` and `hrtime.bigint()` did not count as timing: a spec measured
+ * durations with the wall clock past the gate. Shadowing is not resolved: errors go
+ * only toward an extra finding, as with the whole rule.
  */
 export function collectClockAliases(parsed: ParsedSource): Map<string, string> {
   const source = asTsSourceFile(parsed);
@@ -26,7 +26,7 @@ export function collectClockAliases(parsed: ParsedSource): Map<string, string> {
     'node:process': 'process',
   };
   const ROOTS = new Set(['performance', 'process', 'Date']);
-  /** Каноническое имя выражения (`perf.now` → `performance.now`) или `undefined`. */
+  /** Canonical name of an expression (`perf.now` → `performance.now`) or `undefined`. */
   const canonicalOf = (expression: TS.Expression): string | undefined => {
     const text = expression
       .getText(source)

@@ -5,12 +5,12 @@ import { failureText } from '../errors/failure-text';
 import type { ArchConfig } from '../types/arch-config.type';
 
 /**
- * Обязательная переменная окружения задана в КАЖДОМ артефакте поставки
- * (compose, Helm, манифесты, `.env.example`, Dockerfile). Новая обязательная
- * переменная — это отказ старта в production, и правка в коде о ней
- * артефакты не уведомляет: контейнер честно падает, а задать переменную
- * оператору негде. Список читается из валидатора (`requiredEnvOf`), а не
- * повторяется здесь.
+ * A required environment variable is set in EACH delivery artifact
+ * (compose, Helm, manifests, `.env.example`, Dockerfile). A new required
+ * variable is a startup refusal in production, and an edit in the code does not notify
+ * the artifacts about it: the container honestly fails, and the operator has nowhere
+ * to set the variable. The list is read from the validator (`requiredEnvOf`), not
+ * repeated here.
  */
 export function evaluateEnvInArtifacts(
   config: ArchConfig,
@@ -35,7 +35,7 @@ export function evaluateEnvInArtifacts(
   }
   if (required.length === 0 && violations.length === 0) {
     violations.push(
-      `${options.validator.file}#${options.validator.symbol}: обязательных переменных ноль — выборка выродилась`,
+      `${options.validator.file}#${options.validator.symbol}: zero required variables — the sample degenerated`,
     );
   }
   for (const raw of options.artifacts) {
@@ -44,14 +44,14 @@ export function evaluateEnvInArtifacts(
     try {
       names = envNamesOfArtifact(config.root, artifact, options.loadYaml);
     } catch (error) {
-      violations.push(`${artifact.path}: не прочитан — ${failureText(error)}`);
+      violations.push(`${artifact.path}: not read — ${failureText(error)}`);
       continue;
     }
     const label = artifact.service === undefined ? artifact.path : `${artifact.path} › ${artifact.service}`;
     for (const name of required) {
       if (!names.has(name)) {
         violations.push(
-          `${label}: нет ${name} — обязательна валидатором ${options.validator.file}#${options.validator.symbol}`,
+          `${label}: no ${name} — required by the validator ${options.validator.file}#${options.validator.symbol}`,
         );
       }
     }

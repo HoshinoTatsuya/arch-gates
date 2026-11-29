@@ -1,9 +1,9 @@
 import { SESSION_SQL_FORMS } from './session-sql-forms.constant';
 
 /**
- * Формы `SESSION_SQL_FORMS.statements` у оператора `code` (код без строк и
- * комментариев): судится начало оператора и, в теле DO/функции, каждое место
- * после `BEGIN`/`THEN`/`ELSE`/`LOOP`. Начало-проза (`Reset password`) — не команда.
+ * The `SESSION_SQL_FORMS.statements` forms of the statement `code` (code without strings and
+ * comments): the start of the statement is judged and, in the body of a DO/function, each place
+ * after `BEGIN`/`THEN`/`ELSE`/`LOOP`. A prose start (`Reset password`) is not a command.
  */
 export function sessionStatementForms(code: string): string[] {
   const starts = [code.trim()];

@@ -1,17 +1,17 @@
-/** Вход evaluateDestructiveMigrations. */
+/** Input of evaluateDestructiveMigrations. */
 export interface DestructiveMigrationsOptions {
-  /** Абсолютный путь каталога миграций drizzle (с `meta/_journal.json`). */
+  /** Absolute path of the drizzle migrations directory (with `meta/_journal.json`). */
   readonly migrationsFolder: string;
   /**
-   * Содержимое allowlist (массив DestructiveMigrationAllowlistEntry). Тип —
-   * `unknown`: JSON проекта проверяется здесь же, запись не той формы — нарушение
-   * в `invalid`, а не падение и не пропуск.
+   * The allowlist content (an array of DestructiveMigrationAllowlistEntry). The type is
+   * `unknown`: the project's JSON is checked right here, an entry of the wrong shape is a violation
+   * in `invalid`, not a crash and not a skip.
    */
   readonly allowlist: unknown;
-  /** Путь allowlist для сообщения об отсутствующей записи (только текст). */
+  /** The allowlist path for the message about a missing entry (text only). */
   readonly allowlistPath?: string;
-  /** Нижняя граница длины причины. По умолчанию — DESTRUCTIVE_MIGRATION_DEFAULTS.minReasonLength. */
+  /** Lower bound of the reason length. DESTRUCTIVE_MIGRATION_DEFAULTS.minReasonLength by default. */
   readonly minReasonLength?: number;
-  /** Каталог, от которого разрешается drizzle-orm (по умолчанию — каталог миграций). */
+  /** The directory from which drizzle-orm is resolved (the migrations directory by default). */
   readonly drizzleFrom?: string;
 }

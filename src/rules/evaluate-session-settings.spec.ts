@@ -1,8 +1,8 @@
 import { fixtureProject } from '../testing/fixture-project';
 import { evaluateSessionSettings } from './evaluate-session-settings';
 
-/** Урок «сессионный SET под пулером уезжает соседу»: каждая форма — и запрещённая, и разрешённая соседняя. */
-describe('evaluateSessionSettings: SET без LOCAL в рабочем коде', () => {
+/** The lesson "a session SET under a pooler moves to a neighbour": each form — both the forbidden one and the allowed neighbour. */
+describe('evaluateSessionSettings: SET without LOCAL in production code', () => {
   const project = fixtureProject({
     'src/db.ts': [
       "export const a = 'SET app.tenant_id = 1';",
@@ -19,7 +19,7 @@ describe('evaluateSessionSettings: SET без LOCAL в рабочем коде',
     ].join('\n'),
     'src/db.spec.ts': "export const s = 'SET app.x = 1';\n",
     'src/db/migrations/0001_init.sql': [
-      '-- шапка; SET в комментарии',
+      '-- header; SET in a comment',
       'SELECT 1;',
       '',
       'SET search_path = app;',
@@ -32,31 +32,31 @@ describe('evaluateSessionSettings: SET без LOCAL в рабочем коде',
   });
   afterAll(() => project.cleanup());
 
-  it('находки — сессионные формы в TS и .sql; SET LOCAL, UPDATE … SET, set_config(…, true), SET TRANSACTION, ON COMMIT DROP, комментарий и строка — нет', () => {
+  it('findings are session forms in TS and .sql; SET LOCAL, UPDATE … SET, set_config(…, true), SET TRANSACTION, ON COMMIT DROP, a comment and a string are not', () => {
     const result = evaluateSessionSettings({ root: project.root }, {});
     expect(result.violations).toEqual([
-      'src/db.ts:1: SET без LOCAL: «SET app.tenant_id = 1» — под пулером уезжает соседу',
-      'src/db.ts:3: SET без LOCAL: «SET search_path TO ?» — под пулером уезжает соседу',
-      "src/db.ts:5: set_config без is_local = true: «SELECT set_config('app.tenant', $1, false)» — под пулером уезжает соседу",
-      'src/db.ts:8: SET без LOCAL: «SET SESSION statement_timeout = 0» — под пулером уезжает соседу',
-      'src/db.ts:10: SET без LOCAL: «SET ROLE admin» — под пулером уезжает соседу',
-      'src/db/migrations/0001_init.sql:4: SET без LOCAL: «SET search_path = app» — под пулером уезжает соседу',
-      'src/db/migrations/0001_init.sql:7: LISTEN/UNLISTEN: «LISTEN jobs» — под пулером уезжает соседу',
+      'src/db.ts:1: SET without LOCAL: "SET app.tenant_id = 1" — under a pooler it moves to a neighbour',
+      'src/db.ts:3: SET without LOCAL: "SET search_path TO ?" — under a pooler it moves to a neighbour',
+      'src/db.ts:5: set_config without is_local = true: "SELECT set_config(\'app.tenant\', $1, false)" — under a pooler it moves to a neighbour',
+      'src/db.ts:8: SET without LOCAL: "SET SESSION statement_timeout = 0" — under a pooler it moves to a neighbour',
+      'src/db.ts:10: SET without LOCAL: "SET ROLE admin" — under a pooler it moves to a neighbour',
+      'src/db/migrations/0001_init.sql:4: SET without LOCAL: "SET search_path = app" — under a pooler it moves to a neighbour',
+      'src/db/migrations/0001_init.sql:7: LISTEN/UNLISTEN: "LISTEN jobs" — under a pooler it moves to a neighbour',
     ]);
   });
 
-  it('выборка — исходники TypeScript и файлы .sql рабочего кода (спеки и прочие файлы — нет)', () => {
+  it('the sample is TypeScript sources and .sql files of production code (specs and other files are not)', () => {
     expect(evaluateSessionSettings({ root: project.root }, {}).sampleSize).toBe(3);
   });
 
-  it('допущение с причиной покрывает файл; короткое — необъяснённое', () => {
+  it('an allowance with a reason covers the file; a short one is unexplained', () => {
     const allowed = evaluateSessionSettings(
       { root: project.root },
       {
-        'src/db.ts': { count: 5, reason: 'выделенное соединение мимо пулера для служебных задач' },
+        'src/db.ts': { count: 5, reason: 'a dedicated connection bypassing the pooler for service tasks' },
         'src/db/migrations/0001_init.sql': {
           count: 2,
-          reason: 'миграции идут прямым соединением мимо пулера',
+          reason: 'migrations go through a direct connection bypassing the pooler',
         },
       },
     );
@@ -68,10 +68,10 @@ describe('evaluateSessionSettings: SET без LOCAL в рабочем коде',
       evaluateSessionSettings(
         { root: project.root },
         {
-          'src/db.ts': { count: 5, reason: 'надо' },
+          'src/db.ts': { count: 5, reason: 'needed' },
           'src/db/migrations/0001_init.sql': {
             count: 2,
-            reason: 'миграции идут прямым соединением мимо пулера',
+            reason: 'migrations go through a direct connection bypassing the pooler',
           },
         },
       ).unexplained,

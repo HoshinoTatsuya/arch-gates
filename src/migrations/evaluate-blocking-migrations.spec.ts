@@ -18,15 +18,15 @@ const blocking = (sql: string, created: ReadonlySet<string> = new Set()) => {
 };
 
 /**
- * Аудит 15.11.2026: всё это гейт разрушающего DDL считает аддитивным, а запись
- * в таблицу стоит на всё время построения или переписи. Рядом — безопасная
- * форма той же грамматики: без неё снятие проверки ничего бы не изменило.
+ * Audit 15.11.2026: the destructive DDL gate considers all of this additive, while writes
+ * to the table stand still for the whole build or rewrite. Next to each is the safe
+ * form of the same grammar: without it, removing the check would change nothing.
  */
-describe('classifyBlockingStatement: блокирующие формы и их безопасные соседи', () => {
+describe('classifyBlockingStatement: blocking forms and their safe neighbours', () => {
   it.each([
     ['CREATE INDEX "i" ON "t" ("a")', ['CREATE INDEX t.i']],
     ['CREATE UNIQUE INDEX IF NOT EXISTS "u" ON public.t USING btree ("a")', ['CREATE INDEX t.u']],
-    ['CREATE INDEX ON "t" ("a")', ['CREATE INDEX t.(без имени)']],
+    ['CREATE INDEX ON "t" ("a")', ['CREATE INDEX t.(unnamed)']],
     ['CREATE INDEX CONCURRENTLY "i" ON "t" ("a")', []],
     ['REINDEX TABLE "t"', ['REINDEX t']],
     ['REINDEX TABLE CONCURRENTLY "t"', []],
@@ -65,7 +65,7 @@ describe('classifyBlockingStatement: блокирующие формы и их �
     expect(blocking(sql)).toEqual(findings);
   });
 
-  it('на таблице, созданной той же миграцией, блокировать некого', () => {
+  it('on a table created by the same migration there is no one to block', () => {
     expect(
       blocking(
         'CREATE INDEX "i" ON "t" ("a");ALTER TABLE "t" ADD CONSTRAINT "fk" FOREIGN KEY ("b") REFERENCES "b"("id"), ALTER COLUMN "a" SET NOT NULL',
@@ -74,7 +74,7 @@ describe('classifyBlockingStatement: блокирующие формы и их �
     ).toEqual([]);
   });
 
-  it('SET NOT NULL после проверенного CHECK (col IS NOT NULL) — без просмотра; до VALIDATE — с просмотром', () => {
+  it('SET NOT NULL after a validated CHECK (col IS NOT NULL) — without a scan; before VALIDATE — with a scan', () => {
     expect(
       blocking(
         [
@@ -89,11 +89,11 @@ describe('classifyBlockingStatement: блокирующие формы и их �
   });
 });
 
-describe('evaluateBlockingMigrations: журнал, allowlist, доказательство через миграции', () => {
-  // Честная общая причина двух записей (одна таблица, один замер) — явной группой:
-  // без метки одна фраза у двух записей необъяснённая (0.10.2).
+describe('evaluateBlockingMigrations: journal, allowlist, proof across migrations', () => {
+  // An honest shared reason of two entries (one table, one measurement) — as an explicit group:
+  // without the label one phrase on two entries is unexplained (0.10.2).
   const REASON =
-    '[группа справочник-t] Таблица справочника: 40 строк по замеру прода 15.11.2026, блокировка — миллисекунды.';
+    '[group lookup-t] A lookup table: 40 rows by the production measurement of 15.11.2026, the lock takes milliseconds.';
   const project = fixtureProject({
     'migrations/meta/_journal.json': JSON.stringify({
       version: '7',
@@ -128,7 +128,7 @@ describe('evaluateBlockingMigrations: журнал, allowlist, доказате�
       drizzleFrom: LIBRARY_ROOT,
     });
 
-  it('находки — по миграциям; доказательство из прежней миграции снимает SET NOT NULL', () => {
+  it('findings per migration; a proof from an earlier migration lifts SET NOT NULL', () => {
     const report = evaluate([]);
     expect(report.readFailure).toBeNull();
     expect(report.statementCount).toBe(7);
@@ -136,17 +136,20 @@ describe('evaluateBlockingMigrations: журнал, allowlist, доказате�
       report.findings.map((finding) => `${finding.migration} ${finding.operation} ${finding.object}`),
     ).toEqual(['0001_index CREATE INDEX t.i1', '0002_not_null SET NOT NULL t.id']);
     expect(report.missing).toHaveLength(2);
-    expect(report.missing[0]).toMatch(/держит блокировку таблицы/);
+    expect(report.missing[0]).toMatch(/holds a table lock/);
   });
 
-  it('запись с причиной покрывает находку; неизвестная операция и короткая причина — invalid; лишняя — stale', () => {
+  it('an entry with a reason covers the finding; an unknown operation and a short reason are invalid; an extra one is stale', () => {
     const report = evaluate([
       { migration: '0001_index', operation: 'CREATE INDEX', objects: ['t.i1'], reason: REASON },
       { migration: '0002_not_null', operation: 'SET NOT NULL', objects: ['t.id', 't.a'], reason: REASON },
-      { migration: '0002_not_null', operation: 'DROP TABLE', objects: ['t'], reason: 'коротко' },
+      { migration: '0002_not_null', operation: 'DROP TABLE', objects: ['t'], reason: 'short' },
     ]);
     expect(report.missing).toEqual([]);
     expect(report.stale).toEqual(['0002_not_null · SET NOT NULL · t.a', '0002_not_null · DROP TABLE · t']);
-    expect(report.invalid).toEqual(['#2: операция «DROP TABLE» не известна', '#2: причина короче 60 знаков']);
+    expect(report.invalid).toEqual([
+      '#2: operation "DROP TABLE" is not known',
+      '#2: reason is shorter than 60 characters',
+    ]);
   });
 });

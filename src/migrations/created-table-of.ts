@@ -2,18 +2,18 @@ import { sqlObjectName } from './sql-object-name';
 import { SQL_QUALIFIED_NAME_PATTERN } from './sql-qualified-name-pattern.constant';
 
 /**
- * Таблица, которую создаёт оператор миграции (`CREATE TABLE …`), по тексту без
- * литералов; не создание таблицы — null.
+ * The table that a migration statement creates (`CREATE TABLE …`), by its text without
+ * literals; anything that is not a table creation is null.
  *
- * Гейт копит такие имена по операторам миграции: таблицу, созданную раньше в
- * той же миграции, не видит ни одна другая сессия, и ограничение на ней
- * прежнюю версию приложения не задевает.
+ * The gate accumulates such names over the statements of a migration: a table created earlier in
+ * the same migration is not seen by any other session, and a constraint on it
+ * does not affect the previous version of the application.
  *
- * `CREATE TABLE IF NOT EXISTS` — тоже null: на базе, где таблица уже есть,
- * оператор ничего не создаёт, и дальше в миграции она СУЩЕСТВУЮЩАЯ.
+ * `CREATE TABLE IF NOT EXISTS` is null too: on a database where the table already exists,
+ * the statement creates nothing, and further in the migration it is an EXISTING one.
  *
- * `CREATE TABLE … AS <запрос>` — тоже создание: без него ограничение на
- * таблице из запроса читалось бы сужением существующей.
+ * `CREATE TABLE … AS <query>` is creation too: without it a constraint on a
+ * table from a query would read as narrowing of an existing one.
  */
 export function createdTableOf(masked: string): string | null {
   const match = new RegExp(String.raw`^CREATE TABLE (${SQL_QUALIFIED_NAME_PATTERN})(?: ?\(| AS )`, 'i').exec(

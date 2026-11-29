@@ -3,9 +3,9 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 /**
- * Проект-фикстура во временном каталоге: файлы задаются картой `путь → текст`,
- * пустой каталог — значением `null`. Удаляется только каталог, созданный здесь
- * же через mkdtemp: путь удаления не приходит извне.
+ * A fixture project in a temporary directory: files are given by a `path → text` map,
+ * an empty directory by the value `null`. Only a directory created here
+ * through mkdtemp is removed: the removal path does not come from outside.
  */
 export const fixtureProject = (
   files: Readonly<Record<string, string | null>>,
@@ -24,7 +24,7 @@ export const fixtureProject = (
     root,
     cleanup: () => {
       if (!root.includes('arch-gates-fixture-')) {
-        throw new Error(`отказ удалять ${root}: это не каталог фикстуры`);
+        throw new Error(`refusing to remove ${root}: it is not a fixture directory`);
       }
       rmSync(root, { recursive: true, force: true });
     },

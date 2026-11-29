@@ -1,10 +1,10 @@
 /**
- * Аргументы вызова jest, прочитанные так, как их читает yargs jest-cli.
- * `null` — слово с подстановкой (`"$F"`): значение известно только при
- * исполнении. `values` — по каноническому имени ключа (`maxWorkers`, а не
- * `-w`/`--max-workers`); у ключа без значения — `'true'`/`'false'`.
- * `problems` — то, что не разобрано: неизвестный ключ, ключ без значения,
- * склейка коротких ключей с незнакомой буквой.
+ * The arguments of a jest call, read the way jest-cli's yargs reads them.
+ * `null` is a word with a substitution (`"$F"`): the value is known only at
+ * execution. `values` are by the canonical flag name (`maxWorkers`, not
+ * `-w`/`--max-workers`); a flag without a value has `'true'`/`'false'`.
+ * `problems` is what was not parsed: an unknown flag, a flag without a value,
+ * a cluster of short flags with an unknown letter.
  */
 export interface ParsedJestArgs {
   readonly positional: ReadonlyArray<string | null>;

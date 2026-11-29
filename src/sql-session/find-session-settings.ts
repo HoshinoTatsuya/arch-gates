@@ -7,20 +7,20 @@ import { findSessionFormsInSql } from './find-session-forms-in-sql';
 import { SQL_HOLE } from './sql-hole.constant';
 
 /**
- * Сессионное состояние в тексте SQL рабочего кода TypeScript (класс —
- * `SESSION_SQL_FORMS`, разбор — `findSessionFormsInSql`). Под пулером в
- * режиме транзакций (PgBouncer, Odyssey) соединение после COMMIT достаётся
- * другому клиенту, и сессионное значение уезжает к нему: запрос без контекста
- * видит чужой арендатор. Правильная форма — `SET LOCAL` /
- * `set_config(…, true)` / `ON COMMIT DROP` / `pg_advisory_xact_lock` в той же
- * транзакции.
+ * Session state in the SQL text of production TypeScript code (the class is
+ * `SESSION_SQL_FORMS`, the parsing is `findSessionFormsInSql`). Under a pooler in
+ * transaction mode (PgBouncer, Odyssey) the connection goes to another client after COMMIT,
+ * and the session value moves to it: a query without context
+ * sees another tenant. The correct form is `SET LOCAL` /
+ * `set_config(…, true)` / `ON COMMIT DROP` / `pg_advisory_xact_lock` in the same
+ * transaction.
  *
- * Читаются строковые литералы, шаблоны и конкатенация `+`: то, чего в
- * исходнике не видно (подстановка `${…}`, операнд-не-строка), — дыра
- * `SQL_HOLE`, а не «безопасно»: `'SET app.x = ' + v` — находка, и шаблон
- * `${команда} app.x = ${v}` — тоже («не разобрано»). Шаблоны внутри
- * подстановок судятся отдельно. Строка — номер строки начала литерала или
- * выражения.
+ * String literals, templates and `+` concatenation are read: what is not visible in the
+ * source (a substitution `${…}`, a non-string operand) is a hole
+ * `SQL_HOLE`, not "safe": `'SET app.x = ' + v` is a finding, and the template
+ * `${command} app.x = ${v}` is one too ("not parsed"). Templates inside
+ * substitutions are judged separately. The line is the line number of the start of the literal or
+ * expression.
  */
 export function findSessionSettings(
   parsed: ParsedSource,

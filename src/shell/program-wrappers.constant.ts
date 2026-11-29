@@ -2,15 +2,15 @@ import { deepFreeze } from '../deep-freeze';
 import type { ProgramWrapper } from './types/program-wrapper.type';
 
 /**
- * Обёртки, запускающие команду из своих аргументов на ЭТОЙ машине. Без обёртки
- * в списке её имя считалось бы программой, и `nice -n 10 jest` судился бы как
- * вызов `nice`. Менеджеры пакетов (`npx`, `pnpm exec`), `node <скрипт>`,
- * оболочки (`sh -c`) и `eval`/`concurrently` разбираются отдельно — у них
- * своя грамматика (`findProgramCalls`).
+ * Wrappers that run a command from their arguments on THIS machine. Without the wrapper
+ * in the list its name would count as the program, and `nice -n 10 jest` would be judged as
+ * a call of `nice`. Package managers (`npx`, `pnpm exec`), `node <script>`,
+ * shells (`sh -c`) and `eval`/`concurrently` are parsed separately — they have
+ * their own grammar (`findProgramCalls`).
  *
- * Не обёртки — намеренно: `docker run … cmd`, `ssh host cmd` (исполняют на
- * другой машине), `make`, `turbo`, `npm-run-all` (запускают цели и скрипты по
- * имени — их тела судятся там, где объявлены).
+ * Deliberately not wrappers: `docker run … cmd`, `ssh host cmd` (they execute on
+ * another machine), `make`, `turbo`, `npm-run-all` (they run targets and scripts by
+ * name — their bodies are judged where they are declared).
  */
 export const PROGRAM_WRAPPERS: Readonly<Record<string, ProgramWrapper>> = {
   env: {

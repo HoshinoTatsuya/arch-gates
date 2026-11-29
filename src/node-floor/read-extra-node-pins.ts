@@ -3,7 +3,7 @@ import { nodeMajorOf } from './node-major-of';
 import type { Pin } from './types/pin.type';
 import type { Reading } from './types/reading.type';
 
-/** Образ Node в тексте: `node:24`, `docker.io/library/node:24-alpine`, `"node:22"`. */
+/** A Node image in a text: `node:24`, `docker.io/library/node:24-alpine`, `"node:22"`. */
 const NODE_IMAGE = /image:\s*["']?(?:[\w.-]+(?::\d+)?\/)*node:([^\s"'@]+)/g;
 const SETUP_NODE = 'actions/setup-node';
 
@@ -11,11 +11,11 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /**
- * GitHub Actions: `actions/setup-node` с `node-version` и образы `node:` у
- * `container`/`services`. Версия, которую гейт не может определить (`lts/*`,
- * выражение `${{ matrix.node }}`), — нарушение: «не смогли определить» не
- * означает «не ниже пола». `node-version-file` не судится здесь — его файл
- * судится как файл версии.
+ * GitHub Actions: `actions/setup-node` with `node-version` and `node:` images of
+ * `container`/`services`. A version the gate cannot determine (`lts/*`,
+ * the expression `${{ matrix.node }}`) is a violation: "could not determine" does not
+ * mean "not below the floor". `node-version-file` is not judged here — its file
+ * is judged as a version file.
  */
 export function readGithubActions(
   paths: readonly string[],
@@ -29,7 +29,7 @@ export function readGithubActions(
     try {
       document = load(read(path));
     } catch (error) {
-      problems.push(`${path}: не разобран — ${failureText(error)}`);
+      problems.push(`${path}: not parsed — ${failureText(error)}`);
       continue;
     }
     const visit = (node: unknown): void => {
@@ -47,7 +47,7 @@ export function readGithubActions(
           const major = nodeMajorOf(version);
           if (major === null) {
             problems.push(
-              `${path}: ${SETUP_NODE} с node-version «${String(version)}» — версию не определить (нужен мажор числом)`,
+              `${path}: ${SETUP_NODE} with node-version "${String(version)}" — the version cannot be determined (a numeric major is needed)`,
             );
           } else {
             pins.push({ at: `${path}: ${SETUP_NODE}`, major });
@@ -61,7 +61,7 @@ export function readGithubActions(
           if (tag !== undefined) {
             const major = nodeMajorOf(tag.split('-')[0]);
             if (major === null) {
-              problems.push(`${path}: образ «${image}» — версию Node не определить по тегу`);
+              problems.push(`${path}: image "${image}" — the Node version cannot be determined from the tag`);
             } else {
               pins.push({ at: `${path}: ${image}`, major });
             }
@@ -93,7 +93,7 @@ export function readMise(paths: readonly string[], read: (path: string) => strin
       if (section === 'tools' && tool) {
         const major = nodeMajorOf(tool[1]);
         if (major === null) {
-          problems.push(`${path}: node = «${tool[1]}» — версию не определить`);
+          problems.push(`${path}: node = "${tool[1]}" — the version cannot be determined`);
         } else {
           pins.push({ at: `${path}: tools.node`, major });
         }
@@ -104,10 +104,10 @@ export function readMise(paths: readonly string[], read: (path: string) => strin
 }
 
 /**
- * Манифесты Kubernetes и чарты Helm: строка `image: …node:<тег>`. Читается
- * текстом, а не как YAML: шаблон Helm — не YAML. Образ из значения
- * (`{{ .Values.image }}`) закреплением Node не считается — по нему не видно,
- * Node ли это.
+ * Kubernetes manifests and Helm charts: the line `image: …node:<tag>`. It is read
+ * as text, not as YAML: a Helm template is not YAML. An image from a value
+ * (`{{ .Values.image }}`) is not considered a Node pin — it does not show whether
+ * it is Node.
  */
 export function readKubernetes(paths: readonly string[], read: (path: string) => string): Reading {
   const pins: Pin[] = [];
@@ -117,7 +117,7 @@ export function readKubernetes(paths: readonly string[], read: (path: string) =>
       const tag = match[1] ?? '';
       const major = nodeMajorOf(tag.split('-')[0]);
       if (major === null) {
-        problems.push(`${path}: образ node:${tag} — версию Node не определить по тегу`);
+        problems.push(`${path}: image node:${tag} — the Node version cannot be determined from the tag`);
       } else {
         pins.push({ at: `${path}: node:${tag}`, major });
       }

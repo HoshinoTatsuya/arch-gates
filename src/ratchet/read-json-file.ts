@@ -4,9 +4,9 @@ import { join } from 'node:path';
 import type { ArchConfig } from '../types/arch-config.type';
 
 /**
- * JSON-файл проекта (allowlist, baseline). Файла нет — значение по умолчанию
- * ТОЛЬКО если оно передано: allowlist, путь к которому указан с опечаткой, не
- * должен тихо стать пустым и пропустить всё как «нарушений ноль».
+ * A JSON file of the project (allowlist, baseline). If the file is absent, the default value is used
+ * ONLY if one is passed: an allowlist whose path is written with a typo must not
+ * silently become empty and let everything through as "zero violations".
  */
 export function readJsonFile<T>(config: ArchConfig, relativePath: string, fallback?: T): T {
   const path = join(config.root, relativePath);
@@ -14,14 +14,14 @@ export function readJsonFile<T>(config: ArchConfig, relativePath: string, fallba
     if (fallback !== undefined) {
       return fallback;
     }
-    throw new Error(`нет файла ${relativePath} под ${config.root}`);
+    throw new Error(`no file ${relativePath} under ${config.root}`);
   }
   try {
     return JSON.parse(readFileSync(path, 'utf8')) as T;
   } catch (error) {
-    // Без пути «Unexpected token } in JSON» не говорит, какой из allowlist'ов сломан.
+    // Without the path "Unexpected token } in JSON" does not say which of the allowlists is broken.
     throw new Error(
-      `${relativePath}: JSON не разобран — ${error instanceof Error ? error.message : String(error)}`,
+      `${relativePath}: JSON not parsed — ${error instanceof Error ? error.message : String(error)}`,
     );
   }
 }

@@ -5,16 +5,16 @@ import type { GATE_CONTROLS } from '../self-check/gate-controls.constant';
 import type { ArchConfig } from '../types/arch-config.type';
 
 /**
- * Самопроверка правила в спеке проекта: контрольные фикстуры (GATE_CONTROLS)
- * судятся той же функцией оценки — запрещённая обязана дать нарушение,
- * разрешённая — ни одного. Правило, которое сломалось и молчит, краснеет здесь,
- * даже если дерево проекта чистое.
+ * Self-check of a rule in the project's spec: the control fixtures (GATE_CONTROLS)
+ * are judged by the same evaluation function — the forbidden one must give a violation,
+ * the allowed one none. A rule that broke and is silent goes red here,
+ * even if the project tree is clean.
  */
 export const registerGateControl = (
   control: keyof typeof GATE_CONTROLS,
   judge: (config: ArchConfig) => readonly string[],
 ): void => {
-  it('контроль: правило находит запрещённое и молчит на разрешённом', () => {
+  it('control: the rule finds the forbidden and is silent on the allowed', () => {
     expect(gateControlVerdict(control, judge)).toEqual({ errors: [], redFound: true, green: [] });
   });
 };

@@ -4,12 +4,12 @@ import type { ArchConfig } from '../types/arch-config.type';
 import type { ConstantRelation } from '../types/constant-relation.type';
 
 /**
- * Соотношения констант из разных модулей (`ConstantRelation`) — значения
- * читаются из исходников (`evaluateConstant`), а не повторяются числами в
- * гейте: дубль разошёлся бы с кодом тем же способом, каким разошлись сами
- * константы. Два утверждения на соотношение: строго больше И (с `maxRatio`)
- * не намного больше — второе ловит ровно тот случай, где первое зелено.
- * Константа, которую не вычислить, — нарушение.
+ * Relations of constants from different modules (`ConstantRelation`) — the values
+ * are read from the sources (`evaluateConstant`), not repeated as numbers in the
+ * gate: a duplicate would drift from the code the same way the constants
+ * themselves drifted. Two assertions per relation: strictly greater AND (with `maxRatio`)
+ * not much greater — the second catches exactly the case where the first is green.
+ * A constant that cannot be evaluated is a violation.
  */
 export function evaluateConstantRelations(
   config: ArchConfig,
@@ -27,13 +27,13 @@ export function evaluateConstantRelations(
     try {
       const result = evaluateConstant(parseSourceFile(config, constant.file), constant.file, constant.name);
       if (result.value === null) {
-        violations.push(`${key}: не вычислено — ${result.reason}`);
+        violations.push(`${key}: not evaluated — ${result.reason}`);
         return null;
       }
       values[key] = result.value;
       return result.value;
     } catch (error) {
-      violations.push(`${key}: файл не прочитан — ${error instanceof Error ? error.message : String(error)}`);
+      violations.push(`${key}: file not read — ${error instanceof Error ? error.message : String(error)}`);
       return null;
     }
   };
@@ -46,12 +46,12 @@ export function evaluateConstantRelations(
     checked += 1;
     if (!(greater > lesser)) {
       violations.push(
-        `${relation.name}: ${relation.greater.name} (${greater}) не больше ${relation.lesser.name} (${lesser})`,
+        `${relation.name}: ${relation.greater.name} (${greater}) is not greater than ${relation.lesser.name} (${lesser})`,
       );
     }
     if (relation.maxRatio !== undefined && greater > lesser * relation.maxRatio) {
       violations.push(
-        `${relation.name}: ${relation.greater.name} (${greater}) больше ${relation.lesser.name} × ${relation.maxRatio} (${lesser * relation.maxRatio})`,
+        `${relation.name}: ${relation.greater.name} (${greater}) is greater than ${relation.lesser.name} × ${relation.maxRatio} (${lesser * relation.maxRatio})`,
       );
     }
   }

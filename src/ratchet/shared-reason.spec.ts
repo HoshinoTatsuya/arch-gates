@@ -13,91 +13,96 @@ import { LEGACY_REASON } from './normalize-allowlist';
 const { load } = createRequire(__filename)('js-yaml') as { load: (text: string) => unknown };
 
 /**
- * Находка на настоящем коде: одна причина-заглушка длиннее 30 знаков стояла
- * у 120 записей allowlist в 10 пакетах, и порог длины её принимал. Порог
- * отличает «надо» от фразы, но не фразу-заглушку от объяснения. Поэтому:
- *  - одинаковая (после нормализации регистра, пробелов и имени самой записи)
- *    причина у нескольких записей — необъяснённая у КАЖДОЙ, с перечнем;
- *  - честная общая причина — только явной группой `[группа имя] …`;
- *  - причина, в которой без слов из закрытого набора заглушек (TODO,
- *    «временно», «потом поделим», legacy, «при следующей правке») не остаётся
- *    порога, — необъяснённая.
+ * A finding on real code: one placeholder reason longer than 30 characters stood
+ * on 120 allowlist entries in 10 packages, and the length threshold accepted it. The threshold
+ * tells "needed" from a phrase, but not a placeholder phrase from an explanation. Hence:
+ *  - an identical (after normalizing case, spaces and the entry's own name)
+ *    reason on several entries is unexplained on EACH one, with a list;
+ *  - an honest shared reason only as an explicit group `[group name] …`;
+ *  - a reason in which, without the words from the closed set of placeholders (TODO,
+ *    "temporary", "will split later", legacy, "on the next edit"), less than the
+ *    threshold remains is unexplained.
  */
-const PLACEHOLDER = 'Объявления этого файла делятся при следующей правке файла';
+const PLACEHOLDER = 'Declarations of this file will be split on the next edit of the file';
 const allowlistOf = (reasons: Readonly<Record<string, string>>) =>
   Object.fromEntries(Object.entries(reasons).map(([file, reason]) => [file, { count: 1, reason }]));
 const unexplainedOf = (reasons: Readonly<Record<string, string>>): string[] =>
   compareAllowlist(new Map(), allowlistOf(reasons), (file) => [file]).unexplained;
 
-describe('причина допущения: одна фраза на много записей — не причина', () => {
-  it('три записи с одинаковой причиной длиннее порога — необъяснённая каждая, с перечнем записей', () => {
+describe('allowance reason: one phrase for many entries is not a reason', () => {
+  it('three entries with the same reason longer than the threshold — each one unexplained, with the list of entries', () => {
     expect(
       unexplainedOf({
-        'src/a.ts': 'тип выведен из словаря значений и без него не существует',
-        'src/b.ts': 'тип выведен из словаря значений и без него не существует',
-        'src/c.ts': 'тип выведен из словаря значений и без него не существует',
-        'src/d.ts': 'фабрика и её результат: тип выведен из ReturnType фабрики',
+        'src/a.ts': 'the type is derived from the value dictionary and does not exist without it',
+        'src/b.ts': 'the type is derived from the value dictionary and does not exist without it',
+        'src/c.ts': 'the type is derived from the value dictionary and does not exist without it',
+        'src/d.ts': 'a factory and its result: the type is derived from the ReturnType of the factory',
       }),
     ).toEqual(
       ['src/a.ts', 'src/b.ts', 'src/c.ts'].map(
         (file) =>
-          `${file}: та же причина у 3 записей (src/a.ts, src/b.ts, src/c.ts) — общая фраза не объясняет ни одну; общую причину назовите группой «[группа <имя>] …»`,
+          `${file}: the same reason on 3 entries (src/a.ts, src/b.ts, src/c.ts) — a shared phrase explains none of them; name a shared reason with a group "[group <name>] …"`,
       ),
     );
   });
 
-  it('совпадение после нормализации: регистр, пробелы, ё, точка в конце и имя самой записи', () => {
+  it('a match after normalization: case, spaces, Cyrillic io, a final dot and the own name of the entry', () => {
     const result = unexplainedOf({
-      'src/a.ts': 'a.ts — тип  выведен из словаря значений, отдельно не нужен.',
-      'src/b.ts': 'B.ts — Тип выведен из словаря значений, отдельно не нужён',
+      // Cyrillic small ie (U+0435) in the first reason, Cyrillic small io (U+0451) in the second: one letter for the judge.
+      'src/a.ts': 'a.ts — the type  is derived from the value dictionary, not needed separately: \u0435.',
+      'src/b.ts': 'B.ts — The type is derived from the value dictionary, not needed separately: \u0451',
     });
     expect(result.map((line) => line.split(':')[0])).toEqual(['src/a.ts', 'src/b.ts']);
   });
 
-  it('разные причины и две записи явной группы — объяснены; группа не прячет заглушку', () => {
+  it('different reasons and two entries of an explicit group are explained; a group does not hide a placeholder', () => {
     expect(
       unexplainedOf({
-        'src/a.ts': '[группа вывод-типа] тип выведен из словаря значений и без него не существует',
-        'src/b.ts': '[группа вывод-типа] тип выведен из словаря значений и без него не существует',
-        'src/c.ts': 'кэш программ на процесс и его потолок — внутреннее состояние одной функции',
+        'src/a.ts':
+          '[group type-derivation] the type is derived from the value dictionary and does not exist without it',
+        'src/b.ts':
+          '[group type-derivation] the type is derived from the value dictionary and does not exist without it',
+        'src/c.ts': 'a program cache per process and its ceiling are internal state of one function',
       }),
     ).toEqual([]);
     const placeholderGroup = unexplainedOf({
-      'src/a.ts': `[группа потом] ${PLACEHOLDER}`,
-      'src/b.ts': `[группа потом] ${PLACEHOLDER}`,
+      'src/a.ts': `[group later] ${PLACEHOLDER}`,
+      'src/b.ts': `[group later] ${PLACEHOLDER}`,
     });
     expect(placeholderGroup.map((line) => line.split(':')[0])).toEqual(['src/a.ts', 'src/b.ts']);
-    expect(placeholderGroup[0]).toMatch(/заглушка/);
+    expect(placeholderGroup[0]).toMatch(/placeholder/);
   });
 
-  it('заглушка из закрытого набора у ОДНОЙ записи — необъяснённая; слово внутри объяснения — нет', () => {
+  it('a placeholder from the closed set on ONE entry is unexplained; a word inside an explanation is not', () => {
     const result = unexplainedOf({
       'src/a.ts': PLACEHOLDER,
-      'src/b.ts': 'TODO: потом поделим, пока так, временно',
-      'src/c.ts': 'legacy, разделим в следующей итерации, временное решение',
-      // Слово из набора внутри настоящего объяснения и в составе идентификатора — не заглушка.
-      'src/d.ts': 'LEGACY_REASON и legacyBaseline — значение формата нормализации, читается сверкой',
-      'src/e.ts': 'временно: драйвер до версии 9 не отдаёт тип ответа, обёртка уходит вместе с ним',
+      'src/b.ts': 'TODO: will split later, for now, temporarily',
+      'src/c.ts': 'legacy, will split in the next iteration, a temporary solution',
+      // A word from the set inside a real explanation and as part of an identifier is not a placeholder.
+      'src/d.ts':
+        'LEGACY_REASON and legacyBaseline are a value of the normalization format, read by the comparison',
+      'src/e.ts':
+        'temporarily: the driver before version 9 does not return the response type, the wrapper goes away with it',
     });
     expect(result.map((line) => line.split(':')[0])).toEqual(['src/a.ts', 'src/b.ts', 'src/c.ts']);
     for (const line of result) {
-      expect(line).toMatch(/заглушка/);
+      expect(line).toMatch(/placeholder/);
     }
   });
 
-  it('слово из набора внутри другого слова не вычитается: порог на грани держит честную причину', () => {
-    // todo, wip, xxx, потом — только части слов; без границ слова остаток стал бы короче порога.
-    const reason = 'todolist, wipeout, xxxl и потомки одного типа';
+  it('a word from the set inside another word is not subtracted: a threshold on the edge holds an honest reason', () => {
+    // todo, wip, xxx, later are only parts of words; without word boundaries the remainder would be shorter than the threshold.
+    const reason = 'todolist, wipeout, xxxl and laterals of one type';
     const allowlist = { 'src/a.ts': { count: 1, reason } };
     expect(compareAllowlist(new Map(), allowlist, (file) => [file], reason.length - 1).unexplained).toEqual(
       [],
     );
-    // Контроль: то же на словах целиком — заглушка.
-    const words = { 'src/a.ts': { count: 1, reason: 'todo, wip, xxx, потом, legacy, временно' } };
-    expect(compareAllowlist(new Map(), words, (file) => [file], 30).unexplained[0]).toMatch(/заглушка/);
+    // Control: the same with whole words is a placeholder.
+    const words = { 'src/a.ts': { count: 1, reason: 'todo, wip, xxx, later, legacy, temporarily' } };
+    expect(compareAllowlist(new Map(), words, (file) => [file], 30).unexplained[0]).toMatch(/placeholder/);
   });
 
-  it('заглушка прежнего формата из замороженной базы — не «одинаковая причина»', () => {
+  it('a placeholder of the previous format from the frozen baseline is not "the same reason"', () => {
     expect(
       compareAllowlist(
         new Map(),
@@ -112,12 +117,13 @@ describe('причина допущения: одна фраза на много
 });
 
 /**
- * «Применено везде» — перечнем: каждое место, где гейт судит причину, на
- * одинаковой причине у двух записей отвечает «необъяснённая».
+ * "Applied everywhere" as a list: every place where a gate judges a reason answers
+ * "unexplained" on the same reason on two entries.
  */
-describe('одинаковая причина — необъяснённая в каждом гейте с причинами', () => {
-  const SHARED = 'этот путь вне сборки до удаления, код нигде не исполняется';
-  const LONG_SHARED = 'Прежняя версия приложения объект не читает и не пишет: замер прода и ревью схемы.';
+describe('the same reason is unexplained in every gate with reasons', () => {
+  const SHARED = 'this path is outside the build until removal, the code is never executed';
+  const LONG_SHARED =
+    'The previous version of the application does not read or write the object: production measurement and schema review.';
 
   it('typeCheckNotSuppressed: allowUnchecked', () => {
     const project = fixtureProject({
@@ -209,7 +215,7 @@ describe('одинаковая причина — необъяснённая в 
     }
   });
 
-  it('destructiveMigrations: записи разных миграций с одной причиной', () => {
+  it('destructiveMigrations: entries of different migrations with one reason', () => {
     const project = fixtureProject({
       'migrations/meta/_journal.json': JSON.stringify({
         version: '7',

@@ -1,11 +1,11 @@
 import { findProgramCalls } from './find-program-calls';
 import { staticWordText } from './static-word-text';
 
-/** `программа[обёртки] арг…` каждого найденного вызова и причины «не определено». */
+/** `program[wrappers] arg…` of each found call and the "not determined" reasons. */
 const calls = (script: string): { calls: string[]; unresolved: string[] } => {
   const found = findProgramCalls(script, ['jest', 'jest-groups']);
   if (!found.ok) {
-    return { calls: [`ОТКАЗ: ${found.reason}`], unresolved: [] };
+    return { calls: [`REFUSAL: ${found.reason}`], unresolved: [] };
   }
   return {
     calls: found.calls.map(
@@ -16,7 +16,7 @@ const calls = (script: string): { calls: string[]; unresolved: string[] } => {
   };
 };
 
-describe('findProgramCalls: программа — в позиции команды, а не в любом слове', () => {
+describe('findProgramCalls: a program in command position, not in any word', () => {
   it.each([
     ['jest --outputFile=reports/jest-groups', ['jest[] --outputFile=reports/jest-groups']],
     ['rm -rf node_modules/jest && pnpm add -D jest && echo jest && which jest', []],
@@ -45,20 +45,20 @@ describe('findProgramCalls: программа — в позиции коман�
   });
 
   it.each([
-    ['$J --ci', 'программа задана подстановкой $J'],
-    ['"$@"', 'программа задана подстановкой "$@"'],
-    ['$(which jest) --ci', 'программа задана подстановкой $(which jest)'],
-    ['${X}-groups', 'программа задана подстановкой ${X}-groups'],
-    ['sh -c "$CMD"', 'sh -c: скрипт задан подстановкой "$CMD"'],
-    ['eval "$CMD"', 'eval: скрипт задан подстановкой'],
-    ['node "$SCRIPT"', 'node: скрипт задан подстановкой "$SCRIPT"'],
-    ["sh -c 'jest \"'", 'вложенный скрипт не разобран: незакрытая двойная кавычка (строка 1)'],
-    ['pnpm $SUB jest', 'pnpm: подкоманда задана подстановкой'],
-  ])('не определено — отдельный ответ: %j', (script, reason) => {
+    ['$J --ci', 'program set by a substitution $J'],
+    ['"$@"', 'program set by a substitution "$@"'],
+    ['$(which jest) --ci', 'program set by a substitution $(which jest)'],
+    ['${X}-groups', 'program set by a substitution ${X}-groups'],
+    ['sh -c "$CMD"', 'sh -c: script set by a substitution "$CMD"'],
+    ['eval "$CMD"', 'eval: script set by a substitution'],
+    ['node "$SCRIPT"', 'node: script set by a substitution "$SCRIPT"'],
+    ["sh -c 'jest \"'", 'nested script not parsed: unclosed double quote (line 1)'],
+    ['pnpm $SUB jest', 'pnpm: subcommand set by a substitution'],
+  ])('not determined is a separate answer: %j', (script, reason) => {
     expect(calls(script)).toEqual({ calls: [], unresolved: [reason] });
   });
 
-  it('окружение вызова: присваивания, обёртки, export раньше в скрипте; вложенный export наружу не выходит', () => {
+  it('the call environment: assignments, wrappers, export earlier in the script; a nested export does not leak out', () => {
     const found = findProgramCalls('export A=1\nB=2 cross-env C=3 jest\nsh -c "export D=4"; jest-groups', [
       'jest',
       'jest-groups',
@@ -73,15 +73,15 @@ describe('findProgramCalls: программа — в позиции коман�
     ).toEqual(['A=1 B=2 C=3', 'A=1']);
   });
 
-  it('xargs дописывает аргументы при исполнении — это видно в вызове', () => {
+  it('xargs appends arguments at execution — this is visible in the call', () => {
     const found = findProgramCalls('git ls-files | xargs -n 10 jest', ['jest']);
     expect(found.ok && found.calls.map((call) => call.appendedArgs)).toEqual([true]);
   });
 
-  it('скрипт, который не разобран, — отказ, а не «вызовов нет»', () => {
+  it('a script that is not parsed is a refusal, not "no calls"', () => {
     expect(findProgramCalls("jest 'x", ['jest'])).toEqual({
       ok: false,
-      reason: 'незакрытая одинарная кавычка (строка 1)',
+      reason: 'unclosed single quote (line 1)',
     });
   });
 });

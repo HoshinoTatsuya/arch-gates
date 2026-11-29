@@ -1,10 +1,10 @@
 import { deepFreeze } from '../deep-freeze';
 
 /**
- * Волатильные функции, которые встречаются в DEFAULT новой колонки: с ними
- * Postgres не может записать значение один раз в каталог и переписывает
- * таблицу. `now()`/`CURRENT_TIMESTAMP` — STABLE, перепись не нужна, поэтому их
- * здесь нет.
+ * Volatile functions that occur in the DEFAULT of a new column: with them
+ * Postgres cannot write the value once into the catalog and rewrites the
+ * table. `now()`/`CURRENT_TIMESTAMP` are STABLE, no rewrite is needed, so they
+ * are not here.
  */
 export const VOLATILE_SQL_FUNCTIONS = [
   'clock_timestamp',

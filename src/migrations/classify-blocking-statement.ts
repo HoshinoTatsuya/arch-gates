@@ -6,18 +6,18 @@ import { SQL_QUALIFIED_NAME_PATTERN } from './sql-qualified-name-pattern.constan
 import { VOLATILE_SQL_FUNCTIONS } from './volatile-sql-functions.constant';
 
 /**
- * Блокирующие формы оператора миграции (BLOCKING_MIGRATION_OPERATIONS) — по
- * тексту без литералов (`masked`). Таблица, созданная той же миграцией
- * (`createdTables`), пуста: блокировать на ней некого.
+ * Blocking forms of a migration statement (BLOCKING_MIGRATION_OPERATIONS), judged by
+ * the text without literals (`masked`). A table created by the same migration
+ * (`createdTables`) is empty: there is no one to block on it.
  *
- * `proofs` — состояние журнала, общее для всех миграций по порядку:
- * ограничения `CHECK (col IS NOT NULL)` (`таблица.ограничение` → колонка) и
- * доказанные колонки (`таблица.колонка`), для которых `SET NOT NULL` просмотра
- * не делает. Функция дополняет его по ходу.
+ * `proofs` is the journal state shared by all migrations in order:
+ * constraints `CHECK (col IS NOT NULL)` (`table.constraint` → column) and
+ * proven columns (`table.column`) for which `SET NOT NULL` does not
+ * scan. The function extends it as it goes.
  *
- * Список форм — ЗАКРЫТЫЙ в одну сторону: всё, что не совпало, блокирующим не
- * считается. Полноту держит гейт разрушающего DDL (его `unclassified` —
- * незнакомая форма); этот отвечает за блокировки известных форм.
+ * The list of forms is CLOSED in one direction: everything that did not match does not count
+ * as blocking. Completeness is held by the destructive DDL gate (its `unclassified` is
+ * an unknown form); this one answers for locks of known forms.
  */
 export function classifyBlockingStatement(
   masked: string,
@@ -40,7 +40,7 @@ export function classifyBlockingStatement(
       : [
           {
             operation: 'CREATE INDEX',
-            object: `${table}.${index[2] === undefined ? '(без имени)' : name(index[2].trim())}`,
+            object: `${table}.${index[2] === undefined ? '(unnamed)' : name(index[2].trim())}`,
           },
         ];
   }
@@ -60,13 +60,11 @@ export function classifyBlockingStatement(
   }
   const vacuum = test(String.raw`VACUUM (?:\((?:[^)]*\b)?FULL\b[^)]*\)|FULL)(?: \w+)* ?(${qname})?`);
   if (vacuum !== null) {
-    return [
-      { operation: 'VACUUM FULL', object: vacuum[1] === undefined ? '(все таблицы)' : name(vacuum[1]) },
-    ];
+    return [{ operation: 'VACUUM FULL', object: vacuum[1] === undefined ? '(all tables)' : name(vacuum[1]) }];
   }
   const cluster = test(String.raw`CLUSTER(?: VERBOSE)?(?: (${qname}))?(?: USING ${ident})?`);
   if (cluster !== null) {
-    return [{ operation: 'CLUSTER', object: cluster[1] === undefined ? '(все таблицы)' : name(cluster[1]) }];
+    return [{ operation: 'CLUSTER', object: cluster[1] === undefined ? '(all tables)' : name(cluster[1]) }];
   }
   const lock = test(String.raw`LOCK (?:TABLE )?(?:ONLY )?(${qname})(?: IN .+ MODE)?(?: NOWAIT)?`);
   if (lock !== null) {

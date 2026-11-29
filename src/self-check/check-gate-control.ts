@@ -6,13 +6,13 @@ import { failureText } from '../errors/failure-text';
 import type { ArchConfig } from '../types/arch-config.type';
 
 /**
- * Самопроверка правила на контрольных проектах (`GATE_CONTROLS`): обе
- * фикстуры пишутся во временные каталоги и судятся ТОЙ ЖЕ функцией, что и
- * дерево проекта (`judge`). Ответ — нарушения на запрещённой (обязаны быть) и
- * на разрешённой (обязаны отсутствовать); `errors` — оценка упала. Упавшая
- * оценка — не «нашла нарушение»: иначе сломанное правило проходило бы
- * контроль на запрещённой фикстуре. Каталог фикстуры удаляется только
- * если создан здесь (mkdtemp с префиксом): путь удаления не приходит извне.
+ * Self-check of a rule on control projects (`GATE_CONTROLS`): both
+ * fixtures are written into temporary directories and judged by THE SAME function as
+ * the project tree (`judge`). The answer is the violations on the forbidden one (they must exist) and
+ * on the allowed one (they must be absent); `errors` means the evaluation crashed. A crashed
+ * evaluation is not "found a violation": otherwise a broken rule would pass the
+ * control on the forbidden fixture. A fixture directory is removed only
+ * if it was created here (mkdtemp with a prefix): the removal path does not come from outside.
  */
 export function checkGateControl(
   control: {
@@ -40,7 +40,7 @@ export function checkGateControl(
       }
       return judge({ root, ratchetFormatter: 'none' });
     } catch (error) {
-      errors.push(`${which}: оценка упала — ${failureText(error)}`);
+      errors.push(`${which}: evaluation failed — ${failureText(error)}`);
       return [];
     } finally {
       if (root.includes('arch-gates-control-')) {
@@ -48,5 +48,5 @@ export function checkGateControl(
       }
     }
   };
-  return { red: run('запрещённая', control.red), green: run('разрешённая', control.green), errors };
+  return { red: run('forbidden', control.red), green: run('allowed', control.green), errors };
 }

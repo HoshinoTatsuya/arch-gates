@@ -4,17 +4,17 @@ import type { JestCliOption } from '../../types/jest-cli-option.type';
 import type { ParsedJestArgs } from '../../types/parsed-jest-args.type';
 
 /**
- * Аргументы jest по таблице его ключей — тем же правилом, что yargs:
- *  - `--ключ=значение`, `--ключ значение`; kebab-case (`--max-workers`) —
- *    тот же ключ, что camelCase; `--no-ключ` — `false`;
- *  - у ключа `boolean` значение — только следующее `true`/`false`, любое
- *    другое слово — позиционное (`--bail 1` — шаблон пути `1`);
- *  - `array` забирает все слова до следующего ключа;
- *  - короткие: `-w16`, `-w=16`, `-w 16`, склейки (`-iw4`) — как yargs-parser;
- *  - `--` — дальше только позиционные.
- * Неизвестный ключ — отказ «не разобрано»: yargs взял бы следующее слово его
- * значением, и путь, превратившись в значение, сделал бы точечный прогон полным
- * (а jest отказал бы на незнакомом ключе — гейт не угадывает, чем кончится).
+ * jest arguments by the table of its flags — by the same rule as yargs:
+ *  - `--flag=value`, `--flag value`; kebab-case (`--max-workers`) is
+ *    the same flag as camelCase; `--no-flag` is `false`;
+ *  - a `boolean` flag takes as a value only a following `true`/`false`, any
+ *    other word is positional (`--bail 1` is the path pattern `1`);
+ *  - `array` takes all words up to the next flag;
+ *  - short ones: `-w16`, `-w=16`, `-w 16`, clusters (`-iw4`) — as yargs-parser does;
+ *  - `--`: only positional ones after it.
+ * An unknown flag is a "not parsed" refusal: yargs would take the next word as its
+ * value, and a path turned into a value would make a targeted run a full one
+ * (and jest would refuse on the unknown flag — the gate does not guess how it ends).
  */
 export function parseJestArgs(
   args: readonly ShellWord[],
@@ -49,7 +49,7 @@ export function parseJestArgs(
     text !== null && text !== undefined && text.startsWith('-') && text !== '-';
 
   let index = 0;
-  /** Значение ключа: встроенное, иначе следующее слово (у массива — все до ключа). */
+  /** The value of a flag: built-in, otherwise the next word (for an array, all up to a flag). */
   const takeValue = (
     name: string,
     option: JestCliOption,
@@ -71,7 +71,7 @@ export function parseJestArgs(
       return;
     }
     if (index >= texts.length || isFlag(texts[index])) {
-      problems.push(`ключ jest ${shown} без значения`);
+      problems.push(`jest flag ${shown} without a value`);
       return;
     }
     record(name, texts[index] ?? null);
@@ -87,8 +87,8 @@ export function parseJestArgs(
     const word = args[index] as ShellWord;
     index += 1;
     if (text === null || text === undefined) {
-      // Подстановка: ключ, если текст до неё — `--ключ=` (значение неизвестно);
-      // `-$X`/`--$X` — ключ, имя которого не определить.
+      // A substitution: a flag if the text before it is `--flag=` (the value is unknown);
+      // `-$X`/`--$X` is a flag whose name cannot be determined.
       const first = word.parts[0];
       const prefix = first?.kind === 'literal' ? first.text : '';
       const inlineName = /^--([A-Za-z][\w-]*)=/.exec(prefix)?.[1];
@@ -96,7 +96,7 @@ export function parseJestArgs(
       if (name !== undefined) {
         record(name, null);
       } else if (prefix.startsWith('-')) {
-        problems.push(`ключ jest ${word.raw} задан подстановкой: не разобрано`);
+        problems.push(`jest flag ${word.raw} is set by a substitution: not parsed`);
       } else {
         positional.push(null);
       }
@@ -128,8 +128,8 @@ export function parseJestArgs(
         const next = texts[index];
         problems.push(
           inline === undefined && index < texts.length && !isFlag(next)
-            ? `ключ jest --${rawName} неизвестен, а слово за ним (${args[index]?.raw ?? ''}) — его значение или путь: не разобрано`
-            : `ключ jest --${rawName} неизвестен: не разобрано`,
+            ? `jest flag --${rawName} is unknown, and the word after it (${args[index]?.raw ?? ''}) is its value or a path: not parsed`
+            : `jest flag --${rawName} is unknown: not parsed`,
         );
         if (inline === undefined && index < texts.length && !isFlag(next)) {
           index += 1;
@@ -137,16 +137,16 @@ export function parseJestArgs(
       }
       continue;
     }
-    // Короткие ключи — как склейку читает yargs-parser: буква берёт остаток,
-    // если он начинается с `=`, число (`-w16`) или не буква (`-w%`); иначе
-    // буква — сама по себе (у ключа со значением — пустое значение), а
-    // последняя буква берёт следующее слово (`-iw 4`).
+    // Short flags — the way yargs-parser reads a cluster: a letter takes the rest
+    // if it starts with `=`, a number (`-w16`) or a non-letter (`-w%`); otherwise
+    // the letter stands by itself (a flag with a value gets an empty value), and
+    // the last letter takes the next word (`-iw 4`).
     const letters = text.slice(1);
     for (let at = 0; at < letters.length; at += 1) {
       const letter = letters[at] ?? '';
       const name = canonical(letter);
       if (name === undefined) {
-        problems.push(`ключ jest -${letter} (в ${text}) неизвестен: не разобрано`);
+        problems.push(`jest flag -${letter} (in ${text}) is unknown: not parsed`);
         break;
       }
       const option = table[name] as JestCliOption;

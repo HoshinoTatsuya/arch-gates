@@ -12,10 +12,10 @@ const SECURE = {
 const RESOURCES = { requests: { cpu: '10m', memory: '64Mi' }, limits: { memory: '64Mi' } };
 
 /**
- * Урок «находка называет главный под, а падает хук»: каждый под релиза —
- * Deployment, хук Helm (Job), CronJob, init-контейнер и сайдкар. seccomp
- * засчитывается у пода ИЛИ у каждого контейнера: мутация «снять у пода»
- * оставит манифест валидным, если контейнеры его объявили.
+ * The lesson "the finding names the main pod, but the hook fails": each pod of a release —
+ * a Deployment, a Helm hook (Job), a CronJob, an init container and a sidecar. seccomp
+ * counts on the pod OR on each container: the mutation "remove it from the pod"
+ * leaves the manifest valid if the containers declared it.
  */
 describe('evaluatePodRequirements', () => {
   const pod = (extra: Record<string, unknown> = {}) => ({
@@ -60,32 +60,32 @@ describe('evaluatePodRequirements', () => {
   });
   afterAll(() => project.cleanup());
 
-  it('каждый под: хук и контейнер CronJob без seccomp — нарушения по месту; Service — не под', () => {
+  it('each pod: a hook and a CronJob container without seccomp are violations per place; a Service is not a pod', () => {
     const result = evaluatePodRequirements(
       { root: project.root },
       { manifests: ['rendered.yaml'], loadYaml: load },
     );
     expect(result.pods).toEqual([
       'rendered.yaml: Deployment/app',
-      'rendered.yaml: Job/migrate (хук pre-upgrade)',
+      'rendered.yaml: Job/migrate (hook pre-upgrade)',
       'rendered.yaml: CronJob/nightly',
     ]);
     expect(result.violations).toEqual([
-      'rendered.yaml: Job/migrate (хук pre-upgrade) › migrate: seccompProfile не RuntimeDefault/Localhost ни у пода, ни у контейнера (undefined)',
-      'rendered.yaml: Job/migrate (хук pre-upgrade) › migrate: runAsNonRoot не true',
-      'rendered.yaml: Job/migrate (хук pre-upgrade) › migrate: allowPrivilegeEscalation не false',
-      'rendered.yaml: Job/migrate (хук pre-upgrade) › migrate: capabilities.drop без ALL',
-      'rendered.yaml: CronJob/nightly › app: seccompProfile не RuntimeDefault/Localhost ни у пода, ни у контейнера (undefined)',
+      'rendered.yaml: Job/migrate (hook pre-upgrade) › migrate: seccompProfile is not RuntimeDefault/Localhost on either the pod or the container (undefined)',
+      'rendered.yaml: Job/migrate (hook pre-upgrade) › migrate: runAsNonRoot is not true',
+      'rendered.yaml: Job/migrate (hook pre-upgrade) › migrate: allowPrivilegeEscalation is not false',
+      'rendered.yaml: Job/migrate (hook pre-upgrade) › migrate: capabilities.drop without ALL',
+      'rendered.yaml: CronJob/nightly › app: seccompProfile is not RuntimeDefault/Localhost on either the pod or the container (undefined)',
     ]);
   });
 
-  it('выбор требований; неотрендеренный шаблон — нарушение, а не пропуск', () => {
+  it('the choice of requirements; an unrendered template is a violation, not a skip', () => {
     const result = evaluatePodRequirements(
       { root: project.root },
       { manifests: ['rendered.yaml', 'template.yaml'], loadYaml: load, require: ['resources'] },
     );
     expect(result.violations).toEqual([
-      'template.yaml: шаблон не отрендерен (`{{`) — судится вывод helm template',
+      'template.yaml: the template is not rendered (`{{`) — judge the output of helm template',
     ]);
   });
 });

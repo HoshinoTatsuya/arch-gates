@@ -8,16 +8,16 @@ import { GATE_CONTROLS } from './gate-controls.constant';
 
 const { load } = createRequire(__filename)('js-yaml') as { load: (text: string) => unknown };
 
-/** Те же функции оценки, что гоняют фабрики правил на контрольных проектах. */
+/** The same evaluation functions that the rule factories run on the control projects. */
 const JUDGES = gateControlJudges(api, load);
 
-describe('самопроверка правил на контрольных проектах', () => {
-  it('у каждого правила с контролем есть судья, и наоборот', () => {
+describe('self-check of rules on control projects', () => {
+  it('every rule with a control has a judge, and vice versa', () => {
     expect(Object.keys(JUDGES).sort()).toEqual(Object.keys(GATE_CONTROLS).sort());
     expect(Object.keys(GATE_CONTROLS).length).toBeGreaterThanOrEqual(11);
   });
 
-  it.each(Object.keys(GATE_CONTROLS))('%s: запрещённое найдено, разрешённое — чисто', (name) => {
+  it.each(Object.keys(GATE_CONTROLS))('%s: the forbidden is found, the allowed is clean', (name) => {
     const judge = JUDGES[name];
     expect(judge === undefined ? null : gateControlVerdict(name, judge)).toEqual({
       errors: [],
@@ -26,7 +26,7 @@ describe('самопроверка правил на контрольных пр
     });
   });
 
-  it('вердикт фабрики: молчащее правило — redFound false, кричащее — green не пуст, нет фикстуры — ошибка', () => {
+  it('the factory verdict: a silent rule gives redFound false, a shouting one a non-empty green, no fixture is an error', () => {
     expect(gateControlVerdict('orphanSnapshots', () => [])).toEqual({
       errors: [],
       redFound: false,
@@ -37,14 +37,14 @@ describe('самопроверка правил на контрольных пр
       redFound: true,
       green: ['x'],
     });
-    expect(gateControlVerdict('нет-такого', () => ['x'])).toEqual({
-      errors: ['контрольной фикстуры нет-такого нет'],
+    expect(gateControlVerdict('no-such', () => ['x'])).toEqual({
+      errors: ['no control fixture no-such'],
       redFound: false,
       green: [],
     });
   });
 
-  it('сломанное правило контроль не проходит: молчащее — красное, кричащее — тоже, упавшее — ошибка', () => {
+  it('a broken rule does not pass the control: a silent one is red, a shouting one too, a crashing one is an error', () => {
     const control = GATE_CONTROLS.orphanSnapshots;
     expect(control).toBeDefined();
     if (control === undefined) {
@@ -54,8 +54,8 @@ describe('самопроверка правил на контрольных пр
     expect(checkGateControl(control, () => ['x']).green).toEqual(['x']);
     expect(
       checkGateControl(control, () => {
-        throw new Error('сломано');
+        throw new Error('broken');
       }).errors,
-    ).toEqual(['запрещённая: оценка упала — сломано', 'разрешённая: оценка упала — сломано']);
+    ).toEqual(['forbidden: evaluation failed — broken', 'allowed: evaluation failed — broken']);
   });
 });

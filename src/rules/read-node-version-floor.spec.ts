@@ -8,7 +8,7 @@ const { load } = createRequire(__filename)('js-yaml') as {
   load: (text: string) => unknown;
 };
 
-/** Исправный репозиторий: каждый вид закрепления — на 24. */
+/** A correct repository: each pin kind is on 24. */
 const CLEAN: Readonly<Record<string, string>> = {
   '.dockerignore':
     '*\n!Dockerfile\n!package.json\n!pnpm-workspace.yaml\n!.nvmrc\n!docker-compose.yml\n!.gitlab-ci.yml\n',
@@ -61,10 +61,10 @@ const ALL_CLEAN = {
 };
 
 describe('readNodeVersionFloor', () => {
-  it('исправный репозиторий: нарушений нет, выборка по видам найдена', () => {
+  it('a correct repository: no violations, the sample by kind is found', () => {
     withProject(CLEAN, {}, (report) => {
       expect(report.violations).toEqual(ALL_CLEAN);
-      // Контроль выборки: «нарушений нет» не значит «файлов не нашли».
+      // Sample control: "no violations" does not mean "no files found".
       expect(report.pinFiles).toHaveLength(6);
       expect(report.rootDockerfile?.stages).toEqual(['builder', 'runtime']);
       expect(report.ci[0]?.nodeJobs).toEqual(['build']);
@@ -73,7 +73,7 @@ describe('readNodeVersionFloor', () => {
     });
   });
 
-  it('Node ниже пола — нарушение своего вида в каждом артефакте', () => {
+  it('Node below the floor is a violation of its kind in each artifact', () => {
     withProject(
       {
         ...CLEAN,
@@ -93,52 +93,52 @@ describe('readNodeVersionFloor', () => {
         expect(report.violations).toEqual({
           ...ALL_CLEAN,
           dockerfiles: [
-            'Dockerfile: стадия builder: Node 22',
+            'Dockerfile: stage builder: Node 22',
             'Dockerfile: FROM node:22-bookworm-slim: Node 22 < 24',
           ],
           manifests: ['package.json: engines.node: Node 22 < 24'],
           versionFiles: ['.nvmrc: Node 22 < 24'],
           ci: ['.gitlab-ci.yml: build.image: node:22: Node 22 < 24'],
           compose: ['docker-compose.yml: services.app.image: node:22: Node 22 < 24'],
-          workspaces: ['pnpm-workspace.yaml: engineStrict не true (undefined)'],
+          workspaces: ['pnpm-workspace.yaml: engineStrict is not true (undefined)'],
         });
       },
     );
   });
 
-  it('пол — параметр: тот же репозиторий ниже пола 26', () => {
+  it('the floor is a parameter: the same repository is below the floor 26', () => {
     withProject(CLEAN, { floor: 26 }, (report) => {
       expect(report.violations.versionFiles).toEqual(['.nvmrc: Node 24 < 26']);
     });
   });
 
-  it('Dockerfile без Node: след Node — нарушение, запись о несуществующем файле — тоже', () => {
+  it('a Dockerfile without Node: a trace of Node is a violation, an entry about a non-existent file too', () => {
     withProject(
       {
         ...CLEAN,
         '.dockerignore': `${CLEAN['.dockerignore']}!db\n`,
         'db/postgres.Dockerfile':
-          'FROM postgres:17\n# npm в комментарии не в счёт\nRUN apt-get install -y python3\n',
+          'FROM postgres:17\n# npm in a comment does not count\nRUN apt-get install -y python3\n',
         'db/tools.Dockerfile': 'FROM postgres:17\nRUN npm install -g x\n',
       },
       {
         nodeFreeDockerfiles: {
-          'db/postgres.Dockerfile': 'Postgres для db-спек',
-          'db/tools.Dockerfile': 'Postgres с утилитами',
-          'db/gone.Dockerfile': 'удалён',
+          'db/postgres.Dockerfile': 'Postgres for db specs',
+          'db/tools.Dockerfile': 'Postgres with utilities',
+          'db/gone.Dockerfile': 'deleted',
         },
       },
       (report) => {
         expect(report.violations.dockerfiles).toEqual([]);
         expect(report.violations.nodeFreeDockerfiles).toEqual([
-          expect.stringContaining('db/tools.Dockerfile: след Node в инструкциях — «npm»'),
-          'db/gone.Dockerfile: записан как Dockerfile без Node, но такого файла нет — запись устарела',
+          expect.stringContaining('db/tools.Dockerfile: a trace of Node in the instructions — "npm"'),
+          'db/gone.Dockerfile: listed as a Dockerfile without Node, but there is no such file — the entry is stale',
         ]);
       },
     );
   });
 
-  it('файл закрепления вне контекста сборки — нарушение (docker-context), а в режиме repository — нет', () => {
+  it('a pin file outside the build context is a violation (docker-context), and in repository mode it is not', () => {
     const files = { ...CLEAN, '.tool-versions': 'nodejs 24.11.0\n' };
     withProject(
       files,
@@ -159,7 +159,7 @@ describe('readNodeVersionFloor', () => {
     );
   });
 
-  it('образ из переменной: отказ, кроме собранного CI из Dockerfile репозитория (опция)', () => {
+  it('an image from a variable: a refusal, except one built by CI from the repository Dockerfile (an option)', () => {
     const files = {
       ...CLEAN,
       'docker-compose.yml': 'services:\n  factory:\n    image: ${IMAGE_NAME}@${IMAGE_DIGEST}\n',
@@ -167,28 +167,28 @@ describe('readNodeVersionFloor', () => {
         'build:\n  image: docker:27\n  script: [\'docker build -t "$IMAGE_NAME:$VERSION" -f Dockerfile .\']\n',
     };
     withProject(files, {}, (report) => {
-      expect(report.violations.compose).toEqual([expect.stringContaining('имя образа — переменная')]);
+      expect(report.violations.compose).toEqual([expect.stringContaining('the image name is a variable')]);
     });
     withProject(files, { exemptCiBuiltImages: true }, (report) => {
       expect(report.builtVariables).toEqual(['IMAGE_NAME']);
       expect(report.violations.compose).toEqual([]);
     });
-    // Контроль: переменная, которой CI ничего не собирает, — по-прежнему отказ.
+    // Control: a variable with which CI builds nothing is still a refusal.
     withProject(
       { ...files, 'docker-compose.yml': 'services:\n  x:\n    image: ${OTHER}:1\n' },
       { exemptCiBuiltImages: true },
       (report) => {
-        expect(report.violations.compose).toEqual([expect.stringContaining('имя образа — переменная')]);
+        expect(report.violations.compose).toEqual([expect.stringContaining('the image name is a variable')]);
       },
     );
   });
 
   /**
-   * Vendored-клиент со своей политикой Node (ArchConfig.excludeDirs) не
-   * судится, если правило передаёт его в skipDirs; без этого — судится.
-   * Фикстура несёт оба случая: ниже пола файл есть, вопрос только в пропуске.
+   * A vendored client with its own Node policy (ArchConfig.excludeDirs) is not
+   * judged if the rule passes it in skipDirs; without that it is judged.
+   * The fixture carries both cases: a file below the floor exists, the question is only the skip.
    */
-  it('skipDirs: каталог исключён — его манифест ниже пола не судится; не исключён — нарушение', () => {
+  it('skipDirs: an excluded directory — its manifest below the floor is not judged; not excluded — a violation', () => {
     const files = {
       ...CLEAN,
       '.dockerignore': `${CLEAN['.dockerignore']}!src/package/client/package.json\n`,
@@ -204,11 +204,11 @@ describe('readNodeVersionFloor', () => {
   });
 
   /**
-   * То, что пропускал прежний упрощённый разбор правила (внешний аудит
-   * 13.11.2026): типы Node новее пола в манифесте
-   * и в lock-файле.
+   * What the previous simplified parsing of the rule missed (external audit
+   * 13.11.2026): Node types newer than the floor in the manifest
+   * and in the lock file.
    */
-  it('@types/node новее пола (манифест и lock-файл) — нарушение', () => {
+  it('@types/node newer than the floor (manifest and lock file) is a violation', () => {
     const files = {
       ...CLEAN,
       '.dockerignore': `${CLEAN['.dockerignore']}!pnpm-lock.yaml\n`,
@@ -222,17 +222,17 @@ describe('readNodeVersionFloor', () => {
         "lockfileVersion: '9.0'\npackages:\n  '@types/node@25.9.9':\n    resolution: {integrity: sha512-x}\n",
     };
     withProject(files, {}, (report) => {
-      expect(report.violations.manifests.join('\n')).toContain('@types/node «^25.9.9»');
+      expect(report.violations.manifests.join('\n')).toContain('@types/node "^25.9.9"');
       expect(report.violations.manifests.join('\n')).toContain('@types/node@25.9.9');
     });
   });
 
   /**
-   * Пакет воркспейса: lock-файл один, в корне. Прежде — «рядом нет
-   * pnpm-lock.yaml» на исправном пакете. Ищется вверх до корня; версии
-   * @types/node из него судятся по engines пакета.
+   * A workspace package: there is one lock file, at the root. Previously it was "no
+   * pnpm-lock.yaml next to it" on a correct package. It is searched upwards to the root; the
+   * @types/node versions from it are judged by the package's engines.
    */
-  it('пакет воркспейса: pnpm-lock.yaml ищется вверх до корня', () => {
+  it('a workspace package: pnpm-lock.yaml is searched upwards to the root', () => {
     const pkg = (types: string): string =>
       JSON.stringify({
         name: 'a',
@@ -254,10 +254,10 @@ describe('readNodeVersionFloor', () => {
     });
     withProject({ ...files, 'pnpm-lock.yaml': lock('25.9.9') }, {}, (report) => {
       expect(report.violations.manifests).toEqual([
-        'pnpm-lock.yaml: @types/node@25.9.9 новее нижней границы engines.node packages/a/package.json (24.0.0)',
+        'pnpm-lock.yaml: @types/node@25.9.9 is newer than the lower bound of engines.node of packages/a/package.json (24.0.0)',
       ]);
     });
-    // Ближайший выигрывает: свой lock-файл пакета — его, а не корневой.
+    // The nearest one wins: the package's own lock file is its, not the root one.
     withProject(
       { ...files, 'pnpm-lock.yaml': lock('25.9.9'), 'packages/a/pnpm-lock.yaml': lock('24.0.15') },
       {},
@@ -265,19 +265,19 @@ describe('readNodeVersionFloor', () => {
         expect(report.violations.manifests).toEqual([]);
       },
     );
-    // Контроль: lock-файла нет нигде — нарушение, а не пропуск.
+    // Control: there is no lock file anywhere — a violation, not a skip.
     const { 'pnpm-lock.yaml': _gone, ...withoutLock } = files;
     withProject(withoutLock, {}, (report) => {
       expect(report.violations.manifests).toEqual([
-        expect.stringContaining('packages/a/package.json: ни рядом, ни выше нет pnpm-lock.yaml'),
+        expect.stringContaining('packages/a/package.json: no pnpm-lock.yaml next to it or above'),
       ]);
     });
   });
 
-  describe('0.8.0: GitHub Actions, mise, Kubernetes, volta, без .dockerignore, обязательные виды', () => {
+  describe('0.8.0: GitHub Actions, mise, Kubernetes, volta, without .dockerignore, required kinds', () => {
     const NO_IGNORE = Object.fromEntries(Object.entries(CLEAN).filter(([path]) => path !== '.dockerignore'));
 
-    it('GitHub Actions: setup-node и образ контейнера ниже пола — нарушения; неопределимая версия — тоже', () => {
+    it('GitHub Actions: setup-node and a container image below the floor are violations; an undeterminable version too', () => {
       withProject(
         {
           ...NO_IGNORE,
@@ -310,7 +310,7 @@ describe('readNodeVersionFloor', () => {
       );
     });
 
-    it('mise и volta ниже пола — нарушения своих видов', () => {
+    it('mise and volta below the floor are violations of their kinds', () => {
       withProject(
         {
           ...NO_IGNORE,
@@ -330,7 +330,7 @@ describe('readNodeVersionFloor', () => {
       );
     });
 
-    it('Kubernetes и Helm: образ node: ниже пола — нарушение; образ из значения — не закрепление', () => {
+    it('Kubernetes and Helm: a node: image below the floor is a violation; an image from a value is not a pin', () => {
       withProject(
         {
           ...NO_IGNORE,
@@ -349,11 +349,11 @@ describe('readNodeVersionFloor', () => {
     });
 
     /**
-     * Аудит 15.11.2026: среды функций без образа, CircleCI, Jenkins и Dev
-     * Containers гейт не читал вовсе, а манифест кластера вне каталогов-
-     * соглашений не узнавал. Каждый вид — ниже пола, на полу и «не определить».
+     * Audit 15.11.2026: the gate did not read function runtimes without an image, CircleCI, Jenkins and Dev
+     * Containers at all, and did not recognise a cluster manifest outside the convention
+     * directories. Each kind — below the floor, on the floor and "cannot be determined".
      */
-    it('serverless, SAM, Terraform, CircleCI, Jenkins, devcontainer, манифест по содержимому', () => {
+    it('serverless, SAM, Terraform, CircleCI, Jenkins, devcontainer, a manifest by content', () => {
       withProject(
         {
           ...NO_IGNORE,
@@ -367,7 +367,7 @@ describe('readNodeVersionFloor', () => {
           Jenkinsfile:
             "pipeline {\n  agent { docker { image 'node:18-alpine' } }\n  tools { nodejs 'NodeJS 24' }\n  stages { stage('x') { steps { nodejs('default') { sh 'npm t' } } } }\n}\n",
           '.devcontainer/devcontainer.json':
-            '// комментарий\n{ "image": "mcr.microsoft.com/devcontainers/javascript-node:1-20-bookworm",\n  "features": { "ghcr.io/devcontainers/features/node:1": { "version": "24" } } }\n',
+            '// a comment\n{ "image": "mcr.microsoft.com/devcontainers/javascript-node:1-20-bookworm",\n  "features": { "ghcr.io/devcontainers/features/node:1": { "version": "24" } } }\n',
           'deploy/app.yaml': 'apiVersion: batch/v1\nkind: Job\nspec:\n  containers:\n    - image: node:18\n',
           'deploy/values.yaml': 'image: node:18\n',
         },
@@ -379,17 +379,17 @@ describe('readNodeVersionFloor', () => {
             'template.yaml',
           ]);
           expect(report.violations.serverless).toEqual([
-            'infra/lambda.tf: среда задана подстановкой «${var.runtime}» — версию Node не определить',
+            'infra/lambda.tf: runtime set by a substitution "${var.runtime}" — the Node version cannot be determined',
             'infra/lambda.tf: runtime nodejs16.x: Node 16 < 24',
             'serverless.yml: runtime nodejs18.x: Node 18 < 24',
             'template.yaml: runtime nodejs20.x: Node 20 < 24',
           ]);
           expect(report.violations.circleci).toEqual([
-            '.circleci/config.yml: node-version «lts» — версию не определить (нужен мажор числом)',
+            '.circleci/config.yml: node-version "lts" — the version cannot be determined (a numeric major is needed)',
             '.circleci/config.yml: cimg/node:20.11: Node 20 < 24',
           ]);
           expect(report.violations.jenkins).toEqual([
-            'Jenkinsfile: инструмент nodejs «default» — мажор Node в метке не назван',
+            'Jenkinsfile: nodejs tool "default" — the Node major is not named in the label',
             'Jenkinsfile: node:18-alpine: Node 18 < 24',
           ]);
           expect(report.violations.devcontainer).toEqual([
@@ -401,7 +401,7 @@ describe('readNodeVersionFloor', () => {
       );
     });
 
-    it('без .dockerignore в клоне git — читаемо всё из git, outsideContext не судится', () => {
+    it('without .dockerignore in a git clone — everything from git is readable, outsideContext is not judged', () => {
       withProject(
         NO_IGNORE,
         {},
@@ -412,19 +412,19 @@ describe('readNodeVersionFloor', () => {
       );
     });
 
-    it('без .dockerignore и вне git — отказ с причиной, а не ENOENT', () => {
+    it('without .dockerignore and outside git — a refusal with a reason, not ENOENT', () => {
       expect(() => withProject(NO_IGNORE, {}, () => undefined, false)).toThrow(
-        'перечень файлов взять неоткуда',
+        'there is nowhere to take the file list from',
       );
     });
 
-    it('requiredPinKinds: вида нет — нарушение; есть — нет', () => {
+    it('requiredPinKinds: a missing kind is a violation; a present one is not', () => {
       withProject(
         NO_IGNORE,
         { requiredPinKinds: ['github-actions', 'dockerfile'] },
         (report) => {
           expect(report.violations.requiredPinKinds).toEqual([
-            expect.stringContaining('«github-actions» обязателен'),
+            expect.stringContaining('"github-actions" is required'),
           ]);
         },
         true,

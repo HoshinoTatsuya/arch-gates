@@ -1,9 +1,9 @@
 /**
- * Итог гейта над деревом. Четыре ответа, а не один «нарушений нет»:
- * `sampleSize` отличает «проверено, чисто» от «проверять было нечего»,
- * `stale` — запись allowlist, за которой больше нечего прятать (за ней
- * спрячется следующий нарушитель с тем же путём), `unexplained` — допущение
- * без причины.
+ * The result of a gate over the tree. Four answers, not one "no violations":
+ * `sampleSize` tells "checked, clean" from "there was nothing to check",
+ * `stale` is an allowlist entry with nothing more to hide behind it (the next offender
+ * with the same path will hide behind it), `unexplained` is an allowance
+ * without a reason.
  */
 export interface GateResult {
   readonly sampleSize: number;

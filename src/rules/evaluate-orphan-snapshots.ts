@@ -6,12 +6,12 @@ import { toPosixRelative } from '../files/to-posix-relative';
 import type { ArchConfig } from '../types/arch-config.type';
 
 /**
- * Осиротевшие снимки jest: `__snapshots__/<спека>.snap`, рядом с каталогом
- * которого спеки `<спека>` нет. После переноса спеки снимок остаётся на старом
- * месте, и `jest --ci` падает на «obsolete snapshot file» при ВСЕХ зелёных
- * тестах (с `--ci` jest устаревший файл не удаляет). Обход — каталоги
- * исходников без `node_modules` и `excludeDirs`. `snapshots` — сколько снимков
- * найдено (выборка не выродилась).
+ * Orphaned jest snapshots: `__snapshots__/<spec>.snap` with no spec `<spec>` next to its
+ * directory. After a spec is moved, the snapshot stays at the old
+ * place, and `jest --ci` fails on "obsolete snapshot file" with ALL tests
+ * green (with `--ci` jest does not delete an obsolete file). The walk covers the source
+ * directories without `node_modules` and `excludeDirs`. `snapshots` is how many snapshots
+ * were found (the sample did not degenerate).
  */
 export function evaluateOrphanSnapshots(config: ArchConfig): {
   readonly snapshots: number;
@@ -36,7 +36,7 @@ export function evaluateOrphanSnapshots(config: ArchConfig): {
           const spec = join(dir, snapshot.slice(0, -'.snap'.length));
           if (!existsSync(spec)) {
             violations.push(
-              `${toPosixRelative(config.root, join(path, snapshot))}: спеки ${toPosixRelative(config.root, spec)} нет — снимок осиротел (перенесите его вместе со спекой или удалите)`,
+              `${toPosixRelative(config.root, join(path, snapshot))}: no spec ${toPosixRelative(config.root, spec)} — the snapshot is orphaned (move it together with the spec or delete it)`,
             );
           }
         }
@@ -48,7 +48,7 @@ export function evaluateOrphanSnapshots(config: ArchConfig): {
   for (const sourceRoot of config.sourceRoots ?? ['src']) {
     const dir = join(config.root, sourceRoot);
     if (!existsSync(dir)) {
-      throw new Error(`каталог исходников ${sourceRoot} не найден под ${config.root}`);
+      throw new Error(`source directory ${sourceRoot} not found under ${config.root}`);
     }
     walk(dir);
   }

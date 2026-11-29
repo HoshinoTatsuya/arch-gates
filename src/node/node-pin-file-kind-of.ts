@@ -1,9 +1,9 @@
 import type { NodePinFileKind } from '../types/node-pin-file-kind.type';
 
 /**
- * Вид файла закрепления по ИМЕНИ, как его понимают сами инструменты, а не по
- * списку путей: гейт, читавший два файла по имени, пропускал второй Dockerfile,
- * compose рядом и `.node-version`.
+ * The kind of a pin file by NAME, the way the tools themselves understand it, not by a
+ * list of paths: a gate that read two files by name missed a second Dockerfile,
+ * a compose file next to it and `.node-version`.
  */
 export function nodePinFileKindOf(path: string): NodePinFileKind | null {
   const name = path.slice(path.lastIndexOf('/') + 1);
@@ -43,12 +43,12 @@ export function nodePinFileKindOf(path: string): NodePinFileKind | null {
   if (name === '.devcontainer.json' || /(?:^|\/)\.devcontainer\/(?:[^/]+\/)?devcontainer\.json$/.test(path)) {
     return 'devcontainer';
   }
-  // Функции без образа: Serverless Framework, SAM/CloudFormation, Terraform.
+  // Functions without an image: Serverless Framework, SAM/CloudFormation, Terraform.
   if (/^serverless(?:\.[\w-]+)?\.ya?ml$|^(?:[\w-]+\.)?template\.ya?ml$|\.tf$/.test(name)) {
     return 'serverless';
   }
-  // Каталоги манифестов кластера и чартов: имя каталога — соглашение. Манифест
-  // в любом другом месте узнаёт по содержимому (`apiVersion:` и `kind:`)
+  // Directories of cluster manifests and charts: the directory name is a convention. A manifest
+  // anywhere else is recognised by its content (`apiVersion:` and `kind:`)
   // `readNodeVersionFloor`.
   if (/(?:^|\/)(?:charts|helm|k8s|kubernetes|manifests)\/(?:.+\/)?[^/]+\.(?:ya?ml|tpl)$/.test(path)) {
     return 'kubernetes';

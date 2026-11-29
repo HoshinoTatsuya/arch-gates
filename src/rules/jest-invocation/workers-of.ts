@@ -1,10 +1,10 @@
 import type { ParsedJestArgs } from '../../types/parsed-jest-args.type';
 
 /**
- * Число воркеров вызова: `null` — ключа нет (воркеров задаёт конфигурация),
- * `NaN` — значение не целое число (процент, подстановка, пустое). Несколько
- * `--maxWorkers` — наибольшее: правило не угадывает, какое возьмёт jest.
- * `--runInBand`/`-i` — один процесс.
+ * The number of workers of a call: `null` means there is no flag (the configuration sets the workers),
+ * `NaN` means the value is not an integer (a percentage, a substitution, empty). With several
+ * `--maxWorkers` the largest one counts: the rule does not guess which one jest takes.
+ * `--runInBand`/`-i` is one process.
  */
 export const workersOf = (parsed: ParsedJestArgs): number | null => {
   const values = parsed.values.maxWorkers ?? [];

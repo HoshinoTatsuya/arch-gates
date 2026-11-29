@@ -2,21 +2,21 @@ import type { commonReaders } from './common-readers';
 import type { Pin } from './types/pin.type';
 import type { Reading } from './types/reading.type';
 
-/** Разбор закреплений Node: файлы версий. Часть `nodeFloorReaders`. */
+/** Parsing of Node pins: version files. Part of `nodeFloorReaders`. */
 export function versionFileReaders(
   read: (path: string) => string,
   { describeError }: Pick<ReturnType<typeof commonReaders>, 'describeError'>,
 ) {
   /**
-   * Мажоры файла версии: `.nvmrc`/`.node-version` — `24`, `v24`, `24.11`,
-   * `v24.11.0`; `.tool-versions` — строки `nodejs|node <версия>…` (asdf, mise).
-   * Иное — отказ (lts/*, node, system).
+   * Majors of a version file: `.nvmrc`/`.node-version` — `24`, `v24`, `24.11`,
+   * `v24.11.0`; `.tool-versions` — lines `nodejs|node <version>…` (asdf, mise).
+   * Anything else is a refusal (lts/*, node, system).
    */
   const versionFileMajors = (text: string, path: string): number[] => {
     const majorOf = (version: string): number => {
       const major = /^v?(\d+)(?:\.\d+){0,2}$/.exec(version.trim())?.[1];
       if (major === undefined) {
-        throw new Error(`${path}: «${version.trim()}» — не номер версии (lts/*, node и т.п.)`);
+        throw new Error(`${path}: "${version.trim()}" is not a version number (lts/*, node and the like)`);
       }
       return Number(major);
     };

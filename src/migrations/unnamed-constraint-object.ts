@@ -4,8 +4,8 @@ import { SQL_IDENTIFIER_PATTERN } from './sql-identifier-pattern.constant';
 import { sqlObjectName } from './sql-object-name';
 
 /**
- * Содержимое скобок, открытых в `text[open]`, с учётом вложенных скобок и
- * идентификаторов в двойных кавычках; не закрыты — null.
+ * The content of the parentheses opened at `text[open]`, taking nested parentheses and
+ * double-quoted identifiers into account; not closed — null.
  */
 const parenthesizedAt = (text: string, open: number): string | null => {
   let depth = 0;
@@ -26,7 +26,7 @@ const parenthesizedAt = (text: string, open: number): string | null => {
   return null;
 };
 
-/** Что стоит между видом ограничения и скобкой его колонок или выражения. */
+/** What stands between the constraint kind and the parenthesis of its columns or expression. */
 const LEAD_BEFORE_PARENTHESIS: Readonly<Record<string, RegExp>> = {
   unique: /^ ?(?:NULLS (?:NOT )?DISTINCT ?)?\(/i,
   foreign_key: /^ ?\(/,
@@ -35,25 +35,25 @@ const LEAD_BEFORE_PARENTHESIS: Readonly<Record<string, RegExp>> = {
 };
 
 /**
- * Объект безымянного ограничения для ключа allowlist: имя ему даст Postgres, и
- * гейт называет его видом и тем, на что оно наложено.
+ * The object of an unnamed constraint for an allowlist key: Postgres will give it a name, and
+ * the gate names it by its kind and by what it is placed on.
  *
- *  - PRIMARY KEY — `таблица.primary_key`: он у таблицы один
+ *  - PRIMARY KEY — `table.primary_key`: a table has one
  *    (SINGLE_PER_TABLE_CONSTRAINT_KINDS);
- *  - UNIQUE, FOREIGN KEY — `таблица.unique(a,b)`, `таблица.foreign_key(a)`:
- *    колонки в форме sqlObjectName через запятую без пробелов;
- *  - CHECK, EXCLUDE — `таблица.check(<выражение>)`: текст в скобках без
- *    литералов (они вынуты splitSqlStatements, `'x'` → `''`) с пробелами,
- *    сжатыми до одного;
- *  - `UNIQUE USING INDEX i` — `таблица.unique(using index i)`.
+ *  - UNIQUE, FOREIGN KEY — `table.unique(a,b)`, `table.foreign_key(a)`:
+ *    columns in sqlObjectName form, comma-separated without spaces;
+ *  - CHECK, EXCLUDE — `table.check(<expression>)`: the text in parentheses without
+ *    literals (they are taken out by splitSqlStatements, `'x'` → `''`) with spaces
+ *    squeezed to one;
+ *  - `UNIQUE USING INDEX i` — `table.unique(using index i)`.
  *
- * До этой формы ключом был вид (`t.unique`): два `ADD UNIQUE` на одной таблице
- * в одной миграции давали один ключ, и одна запись allowlist покрывала оба.
+ * Before this form the key was the kind (`t.unique`): two `ADD UNIQUE` on one table
+ * in one migration gave one key, and one allowlist entry covered both.
  *
- * `rest` — текст действия сразу после вида. `column` — колонка, к которой
- * ограничение приписано в `ADD COLUMN` (там списка колонок нет). Список или
- * выражение не разобраны — null: «не смог назвать» не становится похожим
- * именем.
+ * `rest` is the text of the action right after the kind. `column` is the column to which
+ * the constraint is attached in `ADD COLUMN` (there is no column list there). A list or
+ * expression that is not parsed gives null: "could not name" does not become a similar
+ * name.
  */
 export function unnamedConstraintObject(
   table: string,

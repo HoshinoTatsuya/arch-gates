@@ -2,10 +2,10 @@ import type { GateRun } from '../types/gate-run.type';
 import { violationLocation } from './violation-location';
 
 /**
- * Отчёт гейтов в SARIF 2.1.0 — формат, который показывают интерфейсы MR
- * (GitLab Code Quality через конвертер, GitHub code scanning): каждое
- * нарушение — `result` с правилом и местом (`violationLocation`). Правило без
- * нарушений — в `rules` без результатов: видно, что оно гонялось.
+ * The gate report in SARIF 2.1.0 — the format that MR interfaces show
+ * (GitLab Code Quality through a converter, GitHub code scanning): each
+ * violation is a `result` with the rule and the place (`violationLocation`). A rule without
+ * violations is in `rules` without results: it is visible that it ran.
  */
 export function toSarif(
   runs: readonly GateRun[],

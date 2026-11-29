@@ -1,6 +1,6 @@
 import type { ReviewedMigrationOperation } from './reviewed-migration-operation.type';
 
-/** Найденная операция, требующая причины; `statement` — укороченный текст оператора для сообщения. */
+/** A found operation that requires a reason; `statement` is the shortened statement text for a message. */
 export interface DestructiveMigrationFinding {
   readonly migration: string;
   readonly operation: ReviewedMigrationOperation;

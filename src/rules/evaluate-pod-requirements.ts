@@ -7,11 +7,11 @@ import type { ArchConfig } from '../types/arch-config.type';
 import type { PodRequirement } from '../types/pod-requirement.type';
 
 /**
- * Требования платформы (`PodRequirement`) у КАЖДОГО пода релиза — включая
- * хуки, джобы, CronJob, init-контейнеры и сайдкары. Вход — отрендеренные
- * манифесты (`helm template … > rendered.yaml`, многодокументный YAML):
- * шаблон Helm не YAML, и судить его можно только после рендера. Документ,
- * который не разобран, — нарушение (`{{` в тексте — «не отрендерен»).
+ * Platform requirements (`PodRequirement`) on EACH pod of a release — including
+ * hooks, jobs, CronJobs, init containers and sidecars. The input is rendered
+ * manifests (`helm template … > rendered.yaml`, a multi-document YAML):
+ * a Helm template is not YAML, and it can be judged only after rendering. A document
+ * that is not parsed is a violation (`{{` in the text means "not rendered").
  */
 export function evaluatePodRequirements(
   config: ArchConfig,
@@ -41,11 +41,11 @@ export function evaluatePodRequirements(
     try {
       text = readFileSync(join(config.root, file), 'utf8');
     } catch (error) {
-      violations.push(`${file}: не прочитан — ${error instanceof Error ? error.message : String(error)}`);
+      violations.push(`${file}: not read — ${error instanceof Error ? error.message : String(error)}`);
       continue;
     }
     if (text.includes('{{')) {
-      violations.push(`${file}: шаблон не отрендерен (\`{{\`) — судится вывод helm template`);
+      violations.push(`${file}: the template is not rendered (\`{{\`) — judge the output of helm template`);
       continue;
     }
     text.split(/^---\s*$/m).forEach((chunk, index) => {
@@ -53,7 +53,7 @@ export function evaluatePodRequirements(
       try {
         document = options.loadYaml(chunk);
       } catch (error) {
-        violations.push(`${file}#${index}: не разобран — ${failureText(error)}`);
+        violations.push(`${file}#${index}: not parsed — ${failureText(error)}`);
         return;
       }
       for (const { label, spec } of podSpecsOf(document)) {
@@ -69,7 +69,7 @@ export function evaluatePodRequirements(
             : [];
         });
         if (containers.length === 0) {
-          violations.push(`${at}: контейнеров нет — под не разобран`);
+          violations.push(`${at}: no containers — the pod is not parsed`);
           continue;
         }
         const podSeccomp = get(spec, 'securityContext', 'seccompProfile', 'type');
@@ -81,23 +81,23 @@ export function evaluatePodRequirements(
             const type = get(security, 'seccompProfile', 'type') ?? podSeccomp;
             if (type !== 'RuntimeDefault' && type !== 'Localhost') {
               violations.push(
-                `${where}: seccompProfile не RuntimeDefault/Localhost ни у пода, ни у контейнера (${String(type)})`,
+                `${where}: seccompProfile is not RuntimeDefault/Localhost on either the pod or the container (${String(type)})`,
               );
             }
           }
           if (required.has('runAsNonRoot')) {
             const own = get(security, 'runAsNonRoot');
             if (own === false || (own !== true && podNonRoot !== true)) {
-              violations.push(`${where}: runAsNonRoot не true`);
+              violations.push(`${where}: runAsNonRoot is not true`);
             }
           }
           if (required.has('noPrivilegeEscalation') && get(security, 'allowPrivilegeEscalation') !== false) {
-            violations.push(`${where}: allowPrivilegeEscalation не false`);
+            violations.push(`${where}: allowPrivilegeEscalation is not false`);
           }
           if (required.has('dropAll')) {
             const drop = get(security, 'capabilities', 'drop');
             if (!Array.isArray(drop) || !drop.includes('ALL')) {
-              violations.push(`${where}: capabilities.drop без ALL`);
+              violations.push(`${where}: capabilities.drop without ALL`);
             }
           }
           if (required.has('resources')) {
@@ -107,7 +107,7 @@ export function evaluatePodRequirements(
               ['limits', 'memory'],
             ]) {
               if (get(container, 'resources', ...path) === undefined) {
-                violations.push(`${where}: нет resources.${path.join('.')}`);
+                violations.push(`${where}: no resources.${path.join('.')}`);
               }
             }
           }

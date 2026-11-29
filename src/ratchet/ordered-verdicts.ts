@@ -1,6 +1,6 @@
 import { judgeReasons } from './judge-reasons';
 
-/** Вердикты `judgeReasons` для допущений `{ключ: причина}` — в порядке записей. */
+/** `judgeReasons` verdicts for allowances `{key: reason}` — in entry order. */
 export function orderedVerdicts(
   reasons: Readonly<Record<string, unknown>>,
   minReasonLength: number,

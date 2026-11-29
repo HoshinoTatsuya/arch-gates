@@ -8,15 +8,15 @@ import { writeFakeCmdExe } from '../testing/write-fake-cmd-exe';
 import { writeRatchetFile } from './write-ratchet-file';
 
 /**
- * Форматтер храповика — бинарь проекта. Вместо настоящих biome и prettier в
- * `node_modules/.bin` лежат скрипты, которые печатают имя, под которым их
- * запустили, и свои аргументы, а затем вход: так видно, КАКОЙ бинарь позван и
- * с чем. Windows изображается подменой `process.platform` (выбор `.cmd` и
- * строки запуска зависят только от неё) и поддельным `cmd.exe` в `comspec`:
- * он разбирает строку моделью cmd.exe + MSVCRT и запускает обёртку с
- * разобранным argv, — `.cmd` здесь тот же скрипт POSIX.
+ * The ratchet formatter is a binary of the project. Instead of the real biome and prettier,
+ * `node_modules/.bin` holds scripts that print the name under which they were
+ * launched and their arguments, and then the input: this shows WHICH binary was called and
+ * with what. Windows is imitated by substituting `process.platform` (the choice of `.cmd` and
+ * the launch line depend only on it) and by a fake `cmd.exe` in `comspec`:
+ * it parses the line with the cmd.exe + MSVCRT model and launches the wrapper with the
+ * parsed argv — the `.cmd` here is the same POSIX script.
  */
-describe('writeRatchetFile: форматтер проекта', () => {
+describe('writeRatchetFile: the project formatter', () => {
   const fake = '#!/bin/sh\nprintf \'// %s %s\\n\' "$(basename "$0")" "$*"\ncat\n';
   const project = fixtureProject({
     'node_modules/.bin/biome': fake,
@@ -24,7 +24,7 @@ describe('writeRatchetFile: форматтер проекта', () => {
     'node_modules/.bin/biome.cmd': fake,
     'node_modules/.bin/prettier.cmd': fake,
     'only-posix/node_modules/.bin/biome': fake,
-    'failing/node_modules/.bin/biome': '#!/bin/sh\necho сломан >&2\nexit 3\n',
+    'failing/node_modules/.bin/biome': '#!/bin/sh\necho broken >&2\nexit 3\n',
     'failing/allowlists/.keep': '',
     'allowlists/.keep': '',
     'only-posix/allowlists/.keep': '',
@@ -57,21 +57,21 @@ describe('writeRatchetFile: форматтер проекта', () => {
   };
   const written = (root: string, path: string): string => readFileSync(join(root, path), 'utf8');
 
-  it('biome по умолчанию: format --stdin-file-path', () => {
+  it('biome by default: format --stdin-file-path', () => {
     writeRatchetFile({ root: project.root }, 'allowlists/a.json', { a: 1 });
     expect(written(project.root, 'allowlists/a.json')).toBe(
       '// biome format --stdin-file-path=allowlists/a.json\n{\n  "a": 1\n}\n',
     );
   });
 
-  it('prettier: бинарь проекта с --stdin-filepath', () => {
+  it('prettier: the project binary with --stdin-filepath', () => {
     writeRatchetFile({ root: project.root, ratchetFormatter: 'prettier' }, 'allowlists/b.json', { b: 2 });
     expect(written(project.root, 'allowlists/b.json')).toBe(
       '// prettier --stdin-filepath=allowlists/b.json\n{\n  "b": 2\n}\n',
     );
   });
 
-  it('Windows: обёртки .cmd — и у biome, и у prettier', () => {
+  it('Windows: .cmd wrappers for both biome and prettier', () => {
     asWindows(() => {
       writeRatchetFile({ root: project.root }, 'allowlists/c.json', { c: 3 });
       writeRatchetFile({ root: project.root, ratchetFormatter: 'prettier' }, 'allowlists/d.json', { d: 4 });
@@ -84,15 +84,15 @@ describe('writeRatchetFile: форматтер проекта', () => {
     );
   });
 
-  it('Windows без .cmd — «не найден», а не запуск файла без расширения', () => {
+  it('Windows without .cmd is "not found", not a launch of a file without an extension', () => {
     const root = join(project.root, 'only-posix');
     expect(() => asWindows(() => writeRatchetFile({ root }, 'allowlists/e.json', {}))).toThrow(/biome\.cmd/);
-    // Контроль: вне Windows тот же проект форматируется.
+    // Control: outside Windows the same project is formatted.
     writeRatchetFile({ root }, 'allowlists/e.json', {});
     expect(written(root, 'allowlists/e.json')).toContain('// biome format');
   });
 
-  it('Windows: %, ^, !, &, пробелы и кавычка в пути доходят до форматтера буквально (до 0.12.1 — отказ)', () => {
+  it('Windows: %, ^, !, &, spaces and a quote in the path reach the formatter literally (a refusal before 0.12.1)', () => {
     const path = 'allowlists/a b&c %PATH% ^!(x) "q".json';
     asWindows(() => writeRatchetFile({ root: project.root }, path, { g: 7 }));
     expect(fakeCmd.calls().at(-1)).toEqual({
@@ -104,19 +104,19 @@ describe('writeRatchetFile: форматтер проекта', () => {
     );
   });
 
-  it('Windows: перевод строки в пути — отказ до запуска форматтера', () => {
+  it('Windows: a line break in the path is a refusal before the formatter runs', () => {
     const before = fakeCmd.calls().length;
     expect(() =>
       asWindows(() => writeRatchetFile({ root: project.root }, 'allowlists/a\nb.json', {})),
-    ).toThrow(/перевод/);
+    ).toThrow(/line break/);
     expect(fakeCmd.calls()).toHaveLength(before);
   });
 
   /**
-   * DEP0190 Node печатает ОДИН раз на процесс, а процесс jest общий для многих
-   * спек, — поэтому запуск в отдельном процессе node, где `process.platform`
-   * подменён целиком (и для самого Node): при `shell: true` Node собрал бы
-   * строку сам и отдал бы её тому же поддельному cmd.exe.
+   * Node prints DEP0190 ONCE per process, and the jest process is shared by many
+   * specs — so the launch is in a separate node process, where `process.platform`
+   * is substituted entirely (for Node itself too): with `shell: true` Node would build the
+   * line itself and hand it to the same fake cmd.exe.
    */
   const runAsWindowsProcess = (
     root: string,
@@ -137,14 +137,14 @@ try {
 setImmediate(() => process.stdout.write(JSON.stringify({ warnings, error })));
 `;
     const run = spawnSync(process.execPath, ['-e', script], { encoding: 'utf8', timeout: 30_000 });
-    const parsed = JSON.parse(run.stdout || '{"warnings":[],"error":"нет вывода"}') as {
+    const parsed = JSON.parse(run.stdout || '{"warnings":[],"error":"no output"}') as {
       warnings: string[];
       error: string | null;
     };
     return { status: run.status, ...parsed };
   };
 
-  it('Windows (отдельный процесс): ни одного предупреждения Node, в т. ч. DEP0190, — аргументы доходят', () => {
+  it('Windows (separate process): not a single Node warning, DEP0190 included — the arguments arrive', () => {
     const path = 'allowlists/with space.json';
     expect(runAsWindowsProcess(project.root, path)).toEqual({ status: 0, warnings: [], error: null });
     expect(fakeCmd.calls().at(-1)?.argv).toEqual(['format', `--stdin-file-path=${path}`]);
@@ -153,7 +153,7 @@ setImmediate(() => process.stdout.write(JSON.stringify({ warnings, error })));
     );
   });
 
-  it('Windows (отдельный процесс): корень проекта с %, ^, &, ! и пробелом — без предупреждений, путь буквально', () => {
+  it('Windows (separate process): a project root with %, ^, &, ! and a space — no warnings, the path literally', () => {
     const root = join(project.root, 'we ird&(1) %USERNAME% ^!');
     const bin = join(root, 'node_modules', '.bin');
     mkdirSync(join(root, 'allowlists'), { recursive: true });
@@ -168,15 +168,15 @@ setImmediate(() => process.stdout.write(JSON.stringify({ warnings, error })));
     });
   });
 
-  it('форматтер упал — исключение с его кодом и stderr, файл не записан', () => {
+  it('the formatter failed — an exception with its code and stderr, the file is not written', () => {
     const root = join(project.root, 'failing');
     expect(() => writeRatchetFile({ root }, 'allowlists/x.json', {})).toThrow(
-      'форматтер храповика biome завершился с кодом 3: сломан',
+      'ratchet formatter biome exited with code 3: broken',
     );
     expect(() => readFileSync(join(root, 'allowlists/x.json'))).toThrow(/ENOENT/);
   });
 
-  it('none: JSON с отступом 2 без форматтера', () => {
+  it('none: JSON with indent 2 without a formatter', () => {
     writeRatchetFile({ root: project.root, ratchetFormatter: 'none' }, 'allowlists/f.json', { f: [1] });
     expect(written(project.root, 'allowlists/f.json')).toBe('{\n  "f": [\n    1\n  ]\n}\n');
   });

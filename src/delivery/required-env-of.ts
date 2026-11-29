@@ -4,14 +4,14 @@ import { ts } from '../ast/typescript-api';
 import type { ParsedSource } from '../types/parsed-source.type';
 
 /**
- * Обязательные переменные окружения из ВАЛИДАТОРА — по AST константы `symbol`,
- * а не списком в гейте (дубль разошёлся бы с валидатором тем же способом, каким
- * артефакты разошлись с кодом):
- *  - массив строк (`['DATABASE_URL', 'REDIS_URL'] as const`);
- *  - объект (`{ DATABASE_URL: z.string() }`) и вызов с объектом (`z.object({…})`,
- *    `Joi.object({…}).required()`): имена — ключи, без тех, чьё значение
- *    `.optional()`, `.default(…)`, `.nullish()` — они не обязательны.
- * Константы нет или форма не та — отказ с причиной.
+ * Required environment variables from the VALIDATOR, read from the AST of the constant `symbol`,
+ * not from a list in the gate (a duplicate would diverge from the validator the same way
+ * the artifacts diverged from the code):
+ *  - an array of strings (`['DATABASE_URL', 'REDIS_URL'] as const`);
+ *  - an object (`{ DATABASE_URL: z.string() }`) and a call with an object (`z.object({…})`,
+ *    `Joi.object({…}).required()`): the names are the keys, except those whose value is
+ *    `.optional()`, `.default(…)`, `.nullish()`: they are not required.
+ * No constant or the wrong shape is a refusal with a reason.
  */
 export function requiredEnvOf(parsed: ParsedSource, symbol: string): readonly string[] {
   const source = asTsSourceFile(parsed);
@@ -26,7 +26,7 @@ export function requiredEnvOf(parsed: ParsedSource, symbol: string): readonly st
     }
   }
   if (initializer === undefined) {
-    throw new Error(`${source.fileName}: константы ${symbol} нет`);
+    throw new Error(`${source.fileName}: no constant ${symbol}`);
   }
   let node: TS.Expression = initializer;
   for (;;) {
@@ -49,7 +49,9 @@ export function requiredEnvOf(parsed: ParsedSource, symbol: string): readonly st
   if (ts.isArrayLiteralExpression(node)) {
     return node.elements.map((element) => {
       if (!ts.isStringLiteral(element) && !ts.isNoSubstitutionTemplateLiteral(element)) {
-        throw new Error(`${source.fileName}: ${symbol} — элемент «${element.getText(source)}» не строка`);
+        throw new Error(
+          `${source.fileName}: ${symbol}: element "${element.getText(source)}" is not a string`,
+        );
       }
       return element.text;
     });
@@ -61,7 +63,7 @@ export function requiredEnvOf(parsed: ParsedSource, symbol: string): readonly st
         !(ts.isIdentifier(property.name) || ts.isStringLiteral(property.name))
       ) {
         throw new Error(
-          `${source.fileName}: ${symbol} — свойство «${property.getText(source)}» не разобрано`,
+          `${source.fileName}: ${symbol}: property "${property.getText(source)}" is not parsed`,
         );
       }
       return /\.(?:optional|nullish|default)\s*\(/.test(property.initializer.getText(source))
@@ -69,5 +71,5 @@ export function requiredEnvOf(parsed: ParsedSource, symbol: string): readonly st
         : [property.name.text];
     });
   }
-  throw new Error(`${source.fileName}: ${symbol} — не массив строк и не объект схемы`);
+  throw new Error(`${source.fileName}: ${symbol} is neither an array of strings nor a schema object`);
 }

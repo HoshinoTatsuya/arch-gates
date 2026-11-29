@@ -4,9 +4,9 @@ import { REVIEWED_MIGRATION_OPERATIONS } from './reviewed-migration-operations.c
 import { splitSqlStatements } from './split-sql-statements';
 
 /**
- * Классификация одного оператора так, как её делает гейт: разбор, затем класс.
- * `created` — таблицы, созданные раньше в той же миграции (по умолчанию —
- * ни одной: таблица существующая).
+ * Classification of one statement the way the gate does it: parsing, then the class.
+ * `created` are the tables created earlier in the same migration (by default
+ * none: the table is an existing one).
  */
 const classify = (sql: string, created: ReadonlySet<string> = new Set()): MigrationStatementClass => {
   const statements = splitSqlStatements(sql);
@@ -16,24 +16,24 @@ const classify = (sql: string, created: ReadonlySet<string> = new Set()): Migrat
 
 const additive: MigrationStatementClass = { kind: 'classified', findings: [] };
 
-describe('classifyMigrationStatement: классификация оператора миграции', () => {
+describe('classifyMigrationStatement: classification of a migration statement', () => {
   it.each([
     ['CREATE EXTENSION IF NOT EXISTS "uuid-ossp" WITH SCHEMA public'],
     ['CREATE TYPE "public"."s" AS ENUM(\'A\', \'B\')'],
     ['CREATE TABLE "t" ("id" uuid NOT NULL, CONSTRAINT "PK_t" PRIMARY KEY("id"))'],
-    ["COMMENT ON COLUMN public.t.c IS 'текст'"],
+    ["COMMENT ON COLUMN public.t.c IS 'some text'"],
     ['ALTER TABLE "t" ADD COLUMN "note" varchar'],
     ['ALTER TABLE "t" ADD COLUMN "flag" boolean DEFAULT false NOT NULL'],
     ['ALTER TABLE "t" ALTER COLUMN "c" DROP NOT NULL'],
     ['ALTER TABLE "t" ALTER COLUMN "c" SET DEFAULT \'x\''],
     ['ALTER TYPE "s" ADD VALUE \'C\''],
-    // Новая функция: прежняя версия её не вызывает, существующая уронит
-    // миграцию громко.
+    // A new function: the previous version does not call it, an existing one fails
+    // the migration loudly.
     [
       'CREATE FUNCTION public.f(domain text) RETURNS text LANGUAGE plpython3u IMMUTABLE AS $f$ return domain $f$',
     ],
-    // Сид строк, не трогающий существующие: живая строка остаётся, новая
-    // добавляется.
+    // A row seed that does not touch existing rows: a live row stays, a new one
+    // is added.
     [
       'INSERT INTO "settings" ("scope", "value", "version") VALUES (\'a\', \'{"x":1}\'::jsonb, 1), (\'b\', \'{}\'::jsonb, 1) ON CONFLICT ("scope") DO NOTHING',
     ],
@@ -41,15 +41,15 @@ describe('classifyMigrationStatement: классификация операто�
       'INSERT INTO "h" ("scope", "version") SELECT "scope", "version" FROM "settings" WHERE "version" = 1 ON CONFLICT ("scope", "version") DO NOTHING',
     ],
     ['INSERT INTO public.t (a) VALUES (1) ON CONFLICT DO NOTHING'],
-    // Пороги автовакуума, память построения на время транзакции.
+    // Autovacuum thresholds, build memory for the duration of the transaction.
     ["SET LOCAL maintenance_work_mem = '256MB'"],
     ['SET LOCAL max_parallel_maintenance_workers TO 0'],
     [
       'ALTER TABLE "items" SET (autovacuum_vacuum_insert_scale_factor = 0.01, autovacuum_vacuum_insert_threshold = 10000)',
     ],
-    // Внешний аудит 14.11.2026: формы, которые прежде были незнакомыми.
-    // Индекс без блокировки записи; новая процедура, представление, таблица из
-    // запроса; проверка ограничения, добавленного NOT VALID.
+    // External audit 14.11.2026: forms that used to be unknown.
+    // An index without a write lock; a new procedure, a view, a table from a
+    // query; validation of a constraint added NOT VALID.
     ['CREATE INDEX CONCURRENTLY "i" ON "t" USING btree ("a")'],
     ['CREATE INDEX CONCURRENTLY IF NOT EXISTS "i" ON ONLY public.t ("a")'],
     ['CREATE PROCEDURE public.p(x int) LANGUAGE sql AS $$ SELECT x $$'],
@@ -59,7 +59,7 @@ describe('classifyMigrationStatement: классификация операто�
     ['CREATE TABLE "copy" AS SELECT * FROM "t" WHERE "a" > 0'],
     ['CREATE TABLE "copy" ("a") AS TABLE "t"'],
     ['ALTER TABLE "t" VALIDATE CONSTRAINT "chk_c"'],
-  ])('аддитивно: %s', (sql) => {
+  ])('additive: %s', (sql) => {
     expect(classify(sql)).toEqual(additive);
   });
 
@@ -88,8 +88,8 @@ describe('classifyMigrationStatement: классификация операто�
     ['ALTER TABLE "t" RENAME TO "u"', 'RENAME', ['t']],
     ['ALTER INDEX "i" RENAME TO "j"', 'RENAME', ['i']],
     ["DO $$ BEGIN RAISE NOTICE 'x'; END $$", 'DO', ['']],
-    // Многострочный заголовок, тело в $function$ (форма baseline-миграции,
-    // снятой с живой базы).
+    // A multi-line header, the body in $function$ (the form of a baseline migration
+    // taken from a live database).
     [
       'CREATE OR REPLACE FUNCTION public.to_punycode(domain text)\n RETURNS text\n LANGUAGE plpython3u\n IMMUTABLE PARALLEL SAFE STRICT\nAS $function$\n  return domain; -- DROP TABLE x;\n$function$',
       'REPLACE FUNCTION',
@@ -100,7 +100,7 @@ describe('classifyMigrationStatement: классификация операто�
       'REPLACE FUNCTION',
       ['Mixed'],
     ],
-    // Внешний аудит 14.11.2026.
+    // External audit 14.11.2026.
     ['CREATE OR REPLACE PROCEDURE p() LANGUAGE sql AS $$ SELECT 1 $$', 'REPLACE PROCEDURE', ['p']],
     ['DROP FUNCTION f(integer)', 'DROP FUNCTION', ['f']],
     ['DROP FUNCTION IF EXISTS public.f(int, text), "G"() CASCADE', 'DROP FUNCTION', ['f', 'G']],
@@ -109,9 +109,9 @@ describe('classifyMigrationStatement: классификация операто�
     ['CREATE OR REPLACE VIEW public.v AS SELECT 2', 'REPLACE VIEW', ['v']],
     ['DROP INDEX CONCURRENTLY "IDX_A"', 'DROP INDEX', ['IDX_A']],
     ['DROP INDEX CONCURRENTLY IF EXISTS "i", "j"', 'DROP INDEX', ['i', 'j']],
-    // Индекс с именем concurrently — имя, а не ключевое слово.
+    // An index named concurrently — a name, not a keyword.
     ['DROP INDEX concurrently', 'DROP INDEX', ['concurrently']],
-  ])('требует причины: %s', (sql, operation, objects) => {
+  ])('requires a reason: %s', (sql, operation, objects) => {
     expect(classify(sql)).toEqual({
       kind: 'classified',
       findings: objects.map((object) => ({ operation, object })),
@@ -128,7 +128,7 @@ describe('classifyMigrationStatement: классификация операто�
     'EXTENSION',
     'SCHEMA',
     'DOMAIN',
-  ])('DROP %s — операция из закрытого списка, а не произвольная строка', (kind) => {
+  ])('DROP %s is an operation from the closed list, not an arbitrary string', (kind) => {
     const verdict = classify(`DROP ${kind} "x"`);
     const operations: readonly string[] = REVIEWED_MIGRATION_OPERATIONS;
 
@@ -141,19 +141,22 @@ describe('classifyMigrationStatement: классификация операто�
     ['DROP PROCEDURE p()', 'DROP PROCEDURE'],
     ['CREATE OR REPLACE PROCEDURE p() LANGUAGE sql AS $$ SELECT 1 $$', 'REPLACE PROCEDURE'],
     ['CREATE OR REPLACE VIEW v AS SELECT 1', 'REPLACE VIEW'],
-  ])('%s — операция из закрытого списка: запись allowlist с ней не invalid', (sql, operation) => {
-    const operations: readonly string[] = REVIEWED_MIGRATION_OPERATIONS;
-    const verdict = classify(sql);
+  ])(
+    '%s is an operation from the closed list: an allowlist entry with it is not invalid',
+    (sql, operation) => {
+      const operations: readonly string[] = REVIEWED_MIGRATION_OPERATIONS;
+      const verdict = classify(sql);
 
-    expect(verdict.kind === 'classified' ? verdict.findings.map((finding) => finding.operation) : []).toEqual(
-      [operation],
-    );
-    expect(operations).toContain(operation);
-  });
+      expect(
+        verdict.kind === 'classified' ? verdict.findings.map((finding) => finding.operation) : [],
+      ).toEqual([operation]);
+      expect(operations).toContain(operation);
+    },
+  );
 
-  describe('ADD CONSTRAINT: на новой таблице аддитивно, на существующей — сужение', () => {
-    // Таблица, созданная раньше в той же миграции (внешний ключ — отдельным
-    // оператором после CREATE TABLE).
+  describe('ADD CONSTRAINT: additive on a new table, narrowing on an existing one', () => {
+    // A table created earlier in the same migration (the foreign key is a separate
+    // statement after CREATE TABLE).
     const created = new Set(['t']);
 
     it.each([
@@ -164,23 +167,23 @@ describe('classifyMigrationStatement: классификация операто�
       ['ALTER TABLE public.t ADD UNIQUE ("a", "b")'],
       ['CREATE UNIQUE INDEX "uq" ON "t" USING btree ("a",md5("b")) WHERE "t"."deleted_at" IS NULL'],
       ['CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS "uq" ON ONLY public.t ("a")'],
-    ])('новая таблица — аддитивно: %s', (sql) => {
+    ])('new table — additive: %s', (sql) => {
       expect(classify(sql, created)).toEqual(additive);
     });
 
     /**
-     * Эти формы легко принять за аддитивные на любой таблице (`ON DELETE
-     * cascade` в том числе); вердикт строгий.
+     * These forms are easy to take for additive on any table (`ON DELETE
+     * cascade` included); the verdict is strict.
      */
     /**
-     * Аудит 15.11.2026: уникальный индекс на существующей таблице считался
-     * аддитивным, а `ADD CONSTRAINT UNIQUE` — находкой: две записи одного
-     * сужения с разными вердиктами.
+     * Audit 15.11.2026: a unique index on an existing table was considered
+     * additive, while `ADD CONSTRAINT UNIQUE` was a finding: two entries of one
+     * narrowing with different verdicts.
      */
     it.each([
       ['CREATE UNIQUE INDEX "uq" ON "t" USING btree ("a",md5("b")) WHERE "t"."deleted_at" IS NULL', ['t.uq']],
       ['CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS "uq" ON ONLY public.t ("a")', ['t.uq']],
-    ])('уникальный индекс на существующей таблице — находка CREATE UNIQUE INDEX: %s', (sql, objects) => {
+    ])('a unique index on an existing table is a CREATE UNIQUE INDEX finding: %s', (sql, objects) => {
       expect(classify(sql)).toEqual({
         kind: 'classified',
         findings: objects.map((object) => ({ operation: 'CREATE UNIQUE INDEX', object })),
@@ -189,7 +192,7 @@ describe('classifyMigrationStatement: классификация операто�
     });
 
     it.each([
-      // Эквивалент SET NOT NULL — сужение без записи о причине было бы дырой.
+      // The equivalent of SET NOT NULL — narrowing without a reason entry would be a hole.
       ['ALTER TABLE "t" ADD CONSTRAINT "chk_c" CHECK ("t"."c" IS NOT NULL)', ['t.chk_c']],
       ['ALTER TABLE "t" ADD CONSTRAINT "chk_c" CHECK ("c" > 0) NOT VALID', ['t.chk_c']],
       [
@@ -203,11 +206,11 @@ describe('classifyMigrationStatement: классификация операто�
       ['ALTER TABLE "t" ADD CONSTRAINT "uq_a" UNIQUE ("a")', ['t.uq_a']],
       ['ALTER TABLE "t" ADD PRIMARY KEY ("id")', ['t.primary_key']],
       ['ALTER TABLE "t" ADD CHECK ("c" <> \'\')', ['t.check("c" <> \'\')']],
-      // Повышение уникального индекса до ключа: колонки становятся NOT NULL
-      // под ACCESS EXCLUSIVE — находка, а не «индекс уже был».
+      // Promoting a unique index to a key: the columns become NOT NULL
+      // under ACCESS EXCLUSIVE — a finding, not "the index already existed".
       ['ALTER TABLE "t" ADD PRIMARY KEY USING INDEX "uq_id"', ['t.primary_key']],
       ['ALTER TABLE "t" ADD CONSTRAINT "t_pk" PRIMARY KEY USING INDEX "uq_id"', ['t.t_pk']],
-      // Ограничение в определении новой колонки (внешний аудит 14.11.2026).
+      // A constraint in the definition of a new column (external audit 14.11.2026).
       [
         'ALTER TABLE "t" ADD COLUMN "user_id" uuid REFERENCES "public"."users"("id")',
         ['t.foreign_key(user_id)'],
@@ -219,14 +222,14 @@ describe('classifyMigrationStatement: классификация операто�
       ['ALTER TABLE "t" ADD COLUMN "code" text UNIQUE', ['t.unique(code)']],
       ['ALTER TABLE "t" ADD COLUMN "n" int DEFAULT 0 CHECK ("n" >= 0)', ['t.check("n" >= 0)']],
       ['ALTER TABLE "t" ADD COLUMN "id" uuid DEFAULT gen_random_uuid() PRIMARY KEY', ['t.primary_key']],
-    ])('существующая таблица — требует причины: %s', (sql, objects) => {
+    ])('existing table — requires a reason: %s', (sql, objects) => {
       expect(classify(sql)).toEqual({
         kind: 'classified',
         findings: objects.map((object) => ({ operation: 'ADD CONSTRAINT', object })),
       });
     });
 
-    it('ограничение в новой колонке рядом с NOT NULL без DEFAULT — обе находки', () => {
+    it('a constraint in a new column next to NOT NULL without DEFAULT — both findings', () => {
       expect(classify('ALTER TABLE "t" ADD COLUMN "c" int NOT NULL UNIQUE')).toEqual({
         kind: 'classified',
         findings: [
@@ -236,7 +239,7 @@ describe('classifyMigrationStatement: классификация операто�
       });
     });
 
-    it('ограничение в новой колонке на таблице этой же миграции — аддитивно; колонка без ограничения — тоже', () => {
+    it('a constraint in a new column on a table of the same migration is additive; a column without a constraint too', () => {
       expect(classify('ALTER TABLE "t" ADD COLUMN "user_id" uuid REFERENCES "users"("id")', created)).toEqual(
         additive,
       );
@@ -244,8 +247,8 @@ describe('classifyMigrationStatement: классификация операто�
     });
 
     /**
-     * Безымянные ограничения одного вида на одной таблице — разные ключи
-     * allowlist: прежде оба назывались `t.unique`, и одна запись покрывала оба.
+     * Unnamed constraints of one kind on one table are different allowlist
+     * keys: previously both were called `t.unique`, and one entry covered both.
      */
     it.each([
       [
@@ -278,7 +281,7 @@ describe('classifyMigrationStatement: классификация операто�
         't.unique(a)',
         't.unique(using index uq_b)',
       ],
-    ])('безымянные: %s и %s — разные ключи', (first, second, firstObject, secondObject) => {
+    ])('unnamed: %s and %s are different keys', (first, second, firstObject, secondObject) => {
       const objectOf = (sql: string): string[] => {
         const verdict = classify(sql);
         return verdict.kind === 'classified' ? verdict.findings.map((finding) => finding.object) : [];
@@ -289,19 +292,19 @@ describe('classifyMigrationStatement: классификация операто�
       expect(objectOf(second)).toEqual([secondObject]);
     });
 
-    it('безымянное ограничение, чей список не разобран, — unclassified, а не похожее имя', () => {
+    it('an unnamed constraint whose list is not parsed is unclassified, not a similar name', () => {
       expect(classify('ALTER TABLE "t" ADD UNIQUE (lower("a"))').kind).toBe('unclassified');
       expect(classify('ALTER TABLE "t" ADD COLUMN "c" int CHECK').kind).toBe('unclassified');
     });
 
-    it('новая таблица — только своя: ограничение на другой таблице той же миграции — находка', () => {
+    it('a new table is only its own: a constraint on another table of the same migration is a finding', () => {
       expect(classify('ALTER TABLE "u" ADD CONSTRAINT "chk" CHECK ("c" > 0)', created)).toEqual({
         kind: 'classified',
         findings: [{ operation: 'ADD CONSTRAINT', object: 'u.chk' }],
       });
     });
 
-    it('без набора созданных таблиц таблица считается существующей', () => {
+    it('without the set of created tables the table is considered existing', () => {
       expect(classifyMigrationStatement('ALTER TABLE "t" ADD CONSTRAINT "uq_a" UNIQUE ("a")')).toEqual({
         kind: 'classified',
         findings: [{ operation: 'ADD CONSTRAINT', object: 't.uq_a' }],
@@ -309,7 +312,7 @@ describe('classifyMigrationStatement: классификация операто�
     });
   });
 
-  it('все действия одного ALTER TABLE учитываются, а не первое', () => {
+  it('all actions of one ALTER TABLE count, not the first one', () => {
     expect(
       classify('ALTER TABLE "t" ADD COLUMN "n" text, ALTER COLUMN "a" SET DATA TYPE text, DROP COLUMN "b"'),
     ).toEqual({
@@ -322,9 +325,9 @@ describe('classifyMigrationStatement: классификация операто�
   });
 
   /**
-   * Удаление строк (например, перенос записей в архив). Незнакомой формой
-   * `DELETE FROM` и `WITH … DELETE` не выразить в allowlist; находка с
-   * причиной — тоже отказ без записи, но выразимый.
+   * Row deletion (for example, moving records to an archive). As an unknown form
+   * `DELETE FROM` and `WITH … DELETE` cannot be expressed in the allowlist; a finding with
+   * a reason is also a refusal without an entry, but an expressible one.
    */
   it.each([
     ['DELETE FROM "t"', ['t']],
@@ -338,7 +341,7 @@ describe('classifyMigrationStatement: классификация операто�
       'WITH a AS (DELETE FROM "t" RETURNING "id"), b AS (DELETE FROM "v" RETURNING "id") INSERT INTO "u" ("id") SELECT "id" FROM a',
       ['t', 'v'],
     ],
-  ])('удаление строк — DELETE с причиной, по таблице: %s', (sql, tables) => {
+  ])('row deletion — DELETE with a reason, per table: %s', (sql, tables) => {
     expect(classify(sql)).toEqual({
       kind: 'classified',
       findings: tables.map((object) => ({ operation: 'DELETE', object })),
@@ -350,52 +353,52 @@ describe('classifyMigrationStatement: классификация операто�
     ['UPDATE "t" SET "c" = 1'],
     ['ALTER TABLE "t" SET SCHEMA archive'],
     ['ALTER TABLE "t" ADD COLUMN "n" text, SET SCHEMA archive'],
-    // ALTER FUNCTION меняет свойства живой функции (IMMUTABLE, владелец) —
-    // форма, которую гейт не различает, а не «безопасно». Соседи DROP
-    // FUNCTION той же грамматики — тоже незнакомые.
+    // ALTER FUNCTION changes properties of a live function (IMMUTABLE, owner) —
+    // a form the gate does not distinguish, not "safe". The neighbours of DROP
+    // FUNCTION in the same grammar are unknown too.
     ['ALTER FUNCTION f(text) IMMUTABLE'],
     ['ALTER PROCEDURE p() SECURITY DEFINER'],
     ['DROP ROUTINE r(int)'],
     ['DROP AGGREGATE a(int)'],
     ['DROP FUNCTION f('],
-    // Запрос, исполняемый при создании, пишет в живые строки; EXECUTE вместо
-    // запроса.
+    // A query executed on creation writes to live rows; EXECUTE instead of a
+    // query.
     ['CREATE TABLE "n" AS WITH x AS (UPDATE "t" SET "a" = 1 RETURNING "a") SELECT "a" FROM x'],
     ['CREATE MATERIALIZED VIEW "mv" AS WITH x AS (DELETE FROM "t" RETURNING "id") SELECT "id" FROM x'],
     ['CREATE TABLE "n" AS EXECUTE prepared'],
-    // CONCURRENTLY бывает только у индекса; имя индекса со схемой Postgres
-    // не примет; перестройка индекса — не создание.
+    // CONCURRENTLY exists only for an index; Postgres will not accept an index name
+    // with a schema; rebuilding an index is not creating one.
     ['DROP TABLE CONCURRENTLY "x"'],
     ['CREATE INDEX s.i ON t (a)'],
     ['REINDEX INDEX CONCURRENTLY "i"'],
-    // Соседи VALIDATE CONSTRAINT: меняют поведение ограничения, а не проверяют.
+    // Neighbours of VALIDATE CONSTRAINT: they change the constraint's behaviour, they do not validate.
     ['ALTER TABLE "t" ALTER CONSTRAINT "fk" DEFERRABLE'],
     ['GRANT SELECT ON "t" TO reader'],
-    // Перезапись живых строк и вставка, которая роняет миграцию на занятом
-    // ключе, — не «сид».
+    // Overwriting live rows and an insert that fails the migration on a taken
+    // key are not a "seed".
     ['INSERT INTO "settings" ("scope") VALUES (\'a\') ON CONFLICT ("scope") DO UPDATE SET "version" = 2'],
     ['INSERT INTO "settings" ("scope") VALUES (\'a\')'],
-    // SET вне транзакции и параметры вне закрытого списка.
+    // SET outside a transaction and parameters outside the closed list.
     ["SET maintenance_work_mem = '256MB'"],
     ['SET LOCAL session_replication_role = replica'],
     ["SET LOCAL search_path = ''"],
-    // Параметры хранения, кроме порогов автовакуума.
+    // Storage parameters other than autovacuum thresholds.
     ['ALTER TABLE "t" SET (fillfactor = 50)'],
     ['ALTER TABLE "t" SET (autovacuum_enabled = false, fillfactor = 50)'],
     ['ALTER TABLE "t" SET (autovacuum_enabled = 0)'],
     ['ALTER TABLE "t" SET (autovacuum_vacuum_threshold = 1, autovacuum_enabled = 0)'],
-    // CTE с перезаписью живых строк и CTE без удаления.
+    // A CTE overwriting live rows and a CTE without deletion.
     ['WITH x AS (UPDATE "t" SET "c" = 1 RETURNING "id") INSERT INTO "u" ("id") SELECT "id" FROM x'],
     ['WITH x AS (SELECT 1) SELECT * FROM x'],
-    // Удаление рядом с перезаписью: DELETE разобран, но UPDATE обязан сделать
-    // оператор незнакомым целиком, а не пройти вместе с ним.
+    // Deletion next to overwriting: the DELETE is parsed, but the UPDATE must make
+    // the statement unknown as a whole, not pass along with it.
     [
       'WITH a AS (DELETE FROM "t" RETURNING "id"), b AS (UPDATE "v" SET "c" = 1 RETURNING "id") INSERT INTO "u" ("id") SELECT "id" FROM a',
     ],
     [
       'WITH gone AS (DELETE FROM "t" RETURNING "id") INSERT INTO "u" ("id") SELECT "id" FROM gone ON CONFLICT ("id") DO UPDATE SET "id" = 1',
     ],
-  ])('незнакомая форма — unclassified, а не «безопасно»: %s', (sql) => {
+  ])('unknown form is unclassified, not "safe": %s', (sql) => {
     expect(classify(sql).kind).toBe('unclassified');
   });
 });

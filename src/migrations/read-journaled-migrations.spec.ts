@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { fixtureProject } from '../testing/fixture-project';
 import { readJournaledMigrations } from './read-journaled-migrations';
 
-/** drizzle-orm библиотеки (devDependency): каталог фикстуры во временном каталоге его не видит. */
+/** The library's drizzle-orm (devDependency): a fixture directory in a temporary directory does not see it. */
 const LIBRARY_ROOT = join(__dirname, '..', '..');
 
 const journalOf = (tags: readonly string[]): string =>
@@ -20,7 +20,7 @@ const journalOf = (tags: readonly string[]): string =>
     })),
   });
 
-describe('readJournaledMigrations: миграции так, как их читает мигратор drizzle', () => {
+describe('readJournaledMigrations: migrations as the drizzle migrator reads them', () => {
   const second = 'DROP INDEX "i";\n--> statement-breakpoint\nCREATE INDEX "j" ON "t" ("a");\n';
   const project = fixtureProject({
     'migrations/meta/_journal.json': journalOf(['0000_first', '0001_second']),
@@ -30,7 +30,7 @@ describe('readJournaledMigrations: миграции так, как их чита
   afterAll(() => project.cleanup());
   const folder = join(project.root, 'migrations');
 
-  it('теги и порядок журнала, куски по разрывам, sha256 файла и when журнала', () => {
+  it('tags and journal order, chunks by breakpoints, file sha256 and journal when', () => {
     const migrations = readJournaledMigrations(folder, { drizzleFrom: LIBRARY_ROOT });
 
     expect(migrations.map((migration) => migration.tag)).toEqual(['0000_first', '0001_second']);
@@ -39,15 +39,15 @@ describe('readJournaledMigrations: миграции так, как их чита
     expect(migrations.map((migration) => migration.when)).toEqual([1_700_000_000_000, 1_700_000_000_001]);
   });
 
-  it('drizzle-orm разрешается от каталога миграций: где его нет — отказ, а не пустой список', () => {
+  it('drizzle-orm resolves from the migrations directory: where it is absent — a refusal, not an empty list', () => {
     expect(() => readJournaledMigrations(folder)).toThrow(/drizzle-orm\/migrator/);
   });
 });
 
 /**
- * Поддельный drizzle-orm в каталоге фикстуры: читает журнал так же, как
- * настоящий, но может отдать миграции в обратном порядке — как сделал бы
- * мигратор, читающий журнал не по порядку записей.
+ * A fake drizzle-orm in the fixture directory: reads the journal the same way as
+ * the real one, but can return migrations in reverse order — as a migrator
+ * reading the journal out of entry order would.
  */
 const fakeMigrator = (reversed: boolean): string =>
   [
@@ -64,12 +64,12 @@ const fakeMigrator = (reversed: boolean): string =>
     '',
   ].join('\n');
 
-describe('readJournaledMigrations: тег приписан миграции по позиции, и позиция сверяется', () => {
+describe('readJournaledMigrations: the tag is attributed to a migration by position, and the position is checked', () => {
   const project = fixtureProject({
     'migrations/meta/_journal.json': journalOf(['0000_first', '0001_second']),
     'migrations/0000_first.sql': 'CREATE TABLE "t" ("a" int);\n',
     'migrations/0001_second.sql': 'DROP TABLE "t";\n',
-    // Каталог без package.json: drizzle-orm ищется вверх по node_modules.
+    // A directory without package.json: drizzle-orm is looked up upwards through node_modules.
     'ordered/node_modules/drizzle-orm/package.json': JSON.stringify({ name: 'drizzle-orm' }),
     'ordered/node_modules/drizzle-orm/migrator.js': fakeMigrator(false),
     'ordered/nested/dir/.keep': '',
@@ -79,7 +79,7 @@ describe('readJournaledMigrations: тег приписан миграции по
   afterAll(() => project.cleanup());
   const folder = join(project.root, 'migrations');
 
-  it('мигратор в порядке журнала — теги на своих миграциях; drizzleFrom без package.json разрешается вверх', () => {
+  it('a migrator in journal order — tags on their own migrations; drizzleFrom without package.json resolves upwards', () => {
     const migrations = readJournaledMigrations(folder, {
       drizzleFrom: join(project.root, 'ordered', 'nested', 'dir'),
     });
@@ -90,9 +90,9 @@ describe('readJournaledMigrations: тег приписан миграции по
     ]);
   });
 
-  it('мигратор не в порядке журнала — отказ, а не теги чужим SQL', () => {
+  it('a migrator out of journal order is a refusal, not tags on other SQL', () => {
     expect(() => readJournaledMigrations(folder, { drizzleFrom: join(project.root, 'reordered') })).toThrow(
-      /разошлись на позиции 0/,
+      /diverged at position 0/,
     );
   });
 });

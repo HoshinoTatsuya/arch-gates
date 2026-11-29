@@ -4,18 +4,18 @@ import { failureText } from '../errors/failure-text';
 import type { TypescriptEngine } from '../types/typescript-engine.type';
 
 /**
- * JS API компилятора TypeScript для разбора исходников, по порядку:
- *  1. `typescript` проекта (peer), если в нём есть `createSourceFile` и
- *     `createProgram` — TypeScript 5.9 и 6.x: разбор тем же компилятором, что
- *     собирает проект;
- *  2. `@typescript/typescript6` — API 6.x для проекта на TypeScript 7+: главный
- *     вход `typescript` 7 содержит только `{version, versionMajorMinor}`, JS API
- *     ушло в `typescript/unstable/*` (нестабильно, другое дерево разбора);
- *  3. иначе — отказ с тем, что поставить. Не «пропустить разбор»: гейт, который
- *     не смог разобрать, отвечал бы «нарушений нет» про то, чего не видел.
+ * The TypeScript compiler JS API for parsing sources, in order:
+ *  1. the project's `typescript` (peer), if it has `createSourceFile` and
+ *     `createProgram` (TypeScript 5.9 and 6.x): parsing with the same compiler that
+ *     builds the project;
+ *  2. `@typescript/typescript6`: the 6.x API for a project on TypeScript 7+: the main
+ *     entry of `typescript` 7 contains only `{version, versionMajorMinor}`, the JS API
+ *     moved to `typescript/unstable/*` (unstable, a different parse tree);
+ *  3. otherwise a refusal saying what to install. Not "skip parsing": a gate that
+ *     could not parse would answer "no violations" about what it did not see.
  *
- * `load` — загрузчик модуля по имени (require пакета: peer `typescript`
- * разрешается так же, как его разрешает пакет).
+ * `load` is a module loader by name (the package's require: the peer `typescript`
+ * resolves the same way the package resolves it).
  */
 export function loadTypescript(
   load: (id: string) => unknown,
@@ -26,17 +26,17 @@ export function loadTypescript(
     try {
       candidate = load(id);
     } catch (error) {
-      tried.push(`${id} не загружается (${failureText(error).split('\n')[0]})`);
+      tried.push(`${id} does not load (${failureText(error).split('\n')[0]})`);
       continue;
     }
     const api = (typeof candidate === 'object' && candidate !== null ? candidate : {}) as Partial<typeof TS>;
     if (typeof api.createSourceFile === 'function' && typeof api.createProgram === 'function') {
       return { module: id, version: String(api.version), api: api as typeof TS };
     }
-    tried.push(`${id}${typeof api.version === 'string' ? ` ${api.version}` : ''} — без JS API компилятора`);
+    tried.push(`${id}${typeof api.version === 'string' ? ` ${api.version}` : ''} has no compiler JS API`);
   }
   throw new Error(
-    `@hoshinotatsuya/arch-gates: нет компилятора TypeScript с JS API (createSourceFile, createProgram) для разбора исходников: ${tried.join('; ')}. ` +
-      'С TypeScript 7+ API даёт пакет @typescript/typescript6 — зависимость arch-gates: переустановите зависимости проекта.',
+    `@hoshinotatsuya/arch-gates: no TypeScript compiler with the JS API (createSourceFile, createProgram) to parse sources: ${tried.join('; ')}. ` +
+      'For TypeScript 7+ the API comes from the package @typescript/typescript6, a dependency of arch-gates: reinstall the project dependencies.',
   );
 }

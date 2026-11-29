@@ -1,9 +1,9 @@
 import { deepFreeze } from '../deep-freeze';
 
 /**
- * Ключевые слова оболочки — только на месте команды и без кавычек: `echo done`
- * печатает слово, а `done` после `;` закрывает цикл. `{`, `}`, `!`, `[[`, `]]`
- * — тоже ключевые слова (отделяются пробелом), а не метазнаки.
+ * Shell keywords — only in command position and unquoted: `echo done`
+ * prints the word, while `done` after `;` closes a loop. `{`, `}`, `!`, `[[`, `]]`
+ * are keywords too (separated by a space), not metacharacters.
  */
 export const SHELL_RESERVED_WORDS = [
   'if',

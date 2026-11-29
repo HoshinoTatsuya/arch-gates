@@ -13,27 +13,27 @@ const RUNS = [
   {
     rule: 'testsRunInGroups',
     violations: [
-      'package.json › scripts.t: полный набор jest мимо jest-groups',
-      'check.sh:4: команда не разобрана',
+      'package.json › scripts.t: a full jest suite bypassing jest-groups',
+      'check.sh:4: command not parsed',
     ],
   },
-  { rule: 'sessionSettings', violations: ['src/db.ts:12: сессионный «SET x = 1»', 'вид «x» обязателен'] },
+  { rule: 'sessionSettings', violations: ['src/db.ts:12: session "SET x = 1"', 'the kind "x" is required'] },
   { rule: 'orphanSnapshots', violations: [] },
 ];
 
-describe('отчёты гейтов: место, SARIF, JUnit, только изменённое', () => {
+describe('gate reports: place, SARIF, JUnit, changed only', () => {
   it.each([
-    ['src/db.ts:12: текст', { file: 'src/db.ts', line: 12 }],
-    ['package.json › scripts.t: текст', { file: 'package.json', line: null }],
-    ['Dockerfile: стадия #1: Node 22', { file: 'Dockerfile', line: null }],
+    ['src/db.ts:12: text', { file: 'src/db.ts', line: 12 }],
+    ['package.json › scripts.t: text', { file: 'package.json', line: null }],
+    ['Dockerfile: stage #1: Node 22', { file: 'Dockerfile', line: null }],
     ['deploy/app.yaml: node:18: Node 18 < 24', { file: 'deploy/app.yaml', line: null }],
-    ['src/lock.ts#LOCK_MS: не вычислено', { file: 'src/lock.ts', line: null }],
-    ['вид «x» обязателен', { file: null, line: null }],
-  ])('место %j', (violation, place) => {
+    ['src/lock.ts#LOCK_MS: not evaluated', { file: 'src/lock.ts', line: null }],
+    ['the kind "x" is required', { file: null, line: null }],
+  ])('place %j', (violation, place) => {
     expect(violationLocation(violation)).toEqual({ ...place, message: violation });
   });
 
-  it('SARIF: результат на нарушение с правилом и местом; правило без нарушений — в списке правил', () => {
+  it('SARIF: a result per violation with the rule and the place; a rule without violations is in the rule list', () => {
     const sarif = toSarif(RUNS) as {
       runs: Array<{ tool: { driver: { rules: unknown[] } }; results: unknown[] }>;
     };
@@ -43,13 +43,13 @@ describe('отчёты гейтов: место, SARIF, JUnit, только из
       {
         ruleId: 'testsRunInGroups',
         level: 'error',
-        message: { text: 'package.json › scripts.t: полный набор jest мимо jest-groups' },
+        message: { text: 'package.json › scripts.t: a full jest suite bypassing jest-groups' },
         locations: [{ physicalLocation: { artifactLocation: { uri: 'package.json' } } }],
       },
       {
         ruleId: 'testsRunInGroups',
         level: 'error',
-        message: { text: 'check.sh:4: команда не разобрана' },
+        message: { text: 'check.sh:4: command not parsed' },
         locations: [
           { physicalLocation: { artifactLocation: { uri: 'check.sh' }, region: { startLine: 4 } } },
         ],
@@ -57,35 +57,35 @@ describe('отчёты гейтов: место, SARIF, JUnit, только из
       {
         ruleId: 'sessionSettings',
         level: 'error',
-        message: { text: 'src/db.ts:12: сессионный «SET x = 1»' },
+        message: { text: 'src/db.ts:12: session "SET x = 1"' },
         locations: [
           { physicalLocation: { artifactLocation: { uri: 'src/db.ts' }, region: { startLine: 12 } } },
         ],
       },
-      { ruleId: 'sessionSettings', level: 'error', message: { text: 'вид «x» обязателен' } },
+      { ruleId: 'sessionSettings', level: 'error', message: { text: 'the kind "x" is required' } },
     ]);
   });
 
-  it('JUnit: нарушение — failure; правило без нарушений — проходящий testcase; текст экранирован', () => {
+  it('JUnit: a violation is a failure; a rule without violations is a passing testcase; the text is escaped', () => {
     const xml = toJUnit(RUNS);
     expect(xml).toContain('<testsuites name="arch-gates" failures="4">');
     expect(xml).toContain(
-      '<testsuite name="orphanSnapshots" tests="1" failures="0">\n    <testcase classname="orphanSnapshots" name="нарушений нет"/>\n  </testsuite>',
+      '<testsuite name="orphanSnapshots" tests="1" failures="0">\n    <testcase classname="orphanSnapshots" name="no violations"/>\n  </testsuite>',
     );
-    expect(xml).toContain('name="src/db.ts:12: сессионный «SET x = 1»"><failure');
+    expect(xml).toContain('name="src/db.ts:12: session &quot;SET x = 1&quot;"><failure');
     expect(toJUnit([{ rule: 'r', violations: ['a < b & "c"'] }])).toContain('a &lt; b &amp; &quot;c&quot;');
     expect(xml.match(/<failure /g)).toHaveLength(4);
   });
 
-  it('только изменённое: нарушение в неизменённом файле уходит, без места — остаётся', () => {
+  it('changed only: a violation in an unchanged file goes away, one without a place stays', () => {
     expect(onlyChanged(RUNS, ['src/db.ts']).map((run) => run.violations)).toEqual([
       [],
-      ['src/db.ts:12: сессионный «SET x = 1»', 'вид «x» обязателен'],
+      ['src/db.ts:12: session "SET x = 1"', 'the kind "x" is required'],
       [],
     ]);
   });
 
-  it('изменённые файлы: коммиты ветки, рабочее дерево, новые; удалённые и игнорируемые — нет; нет base — отказ', () => {
+  it('changed files: branch commits, working tree, new ones; deleted and ignored ones are not; no base is a refusal', () => {
     const project = fixtureProject({
       'a.ts': '1',
       'b.ts': '1',

@@ -1,9 +1,9 @@
 import type { ParsedSource } from './parsed-source.type';
 
 /**
- * Программа TypeScript с проверкой типов (`createProgram`) — свой тип вместо
- * `ts.Program` по той же причине, что `ParsedSource`: в TypeScript 7 его в
- * главном входе `typescript` нет.
+ * A type-checked TypeScript program (`createProgram`) — a type of its own instead of
+ * `ts.Program` for the same reason as `ParsedSource`: in TypeScript 7 it is absent from the
+ * main entry `typescript`.
  */
 export interface TypeProgram {
   getSourceFiles(): readonly ParsedSource[];

@@ -1,7 +1,7 @@
 import { fixtureProject } from '../testing/fixture-project';
 import { evaluateConstantRelations } from './evaluate-constant-relations';
 
-/** Урок «окно лока больше потолка задачи — и не намного больше»: значения читаются из кода. */
+/** The lesson "the lock window is greater than the task ceiling — and not much greater": the values are read from the code. */
 describe('evaluateConstantRelations', () => {
   const project = fixtureProject({
     'src/lock.ts': [
@@ -21,7 +21,7 @@ describe('evaluateConstantRelations', () => {
     ...(maxRatio === undefined ? {} : { maxRatio }),
   });
 
-  it('больше и не намного больше — чисто; значения прочитаны из исходников', () => {
+  it('greater and not much greater is clean; the values are read from the sources', () => {
     expect(evaluateConstantRelations({ root: project.root }, [relation('LOCK_MS', 2)])).toEqual({
       checked: 1,
       values: { 'src/lock.ts#LOCK_MS': 180_000, 'src/task.ts#TASK_MS': 150_000 },
@@ -29,7 +29,7 @@ describe('evaluateConstantRelations', () => {
     });
   });
 
-  it('не больше — нарушение; много больше — нарушение второго утверждения; не вычислено — нарушение', () => {
+  it('not greater is a violation; much greater is a violation of the second assertion; not evaluated is a violation', () => {
     const result = evaluateConstantRelations({ root: project.root }, [
       relation('TIMEOUTS.lock'),
       relation('HUGE_MS', 2),
@@ -37,10 +37,10 @@ describe('evaluateConstantRelations', () => {
       relation('MISSING'),
     ]);
     expect(result.violations).toEqual([
-      'TIMEOUTS.lock > TASK_MS: TIMEOUTS.lock (120000) не больше TASK_MS (150000)',
-      'HUGE_MS > TASK_MS: HUGE_MS (3660000) больше TASK_MS × 2 (300000)',
-      'src/lock.ts#DYNAMIC: не вычислено — «Number(process.env.X)» не вычисляется',
-      'src/lock.ts#MISSING: не вычислено — MISSING: константы в src/lock.ts нет',
+      'TIMEOUTS.lock > TASK_MS: TIMEOUTS.lock (120000) is not greater than TASK_MS (150000)',
+      'HUGE_MS > TASK_MS: HUGE_MS (3660000) is greater than TASK_MS × 2 (300000)',
+      'src/lock.ts#DYNAMIC: not evaluated — "Number(process.env.X)" is not evaluated',
+      'src/lock.ts#MISSING: not evaluated — MISSING: no constant in src/lock.ts',
     ]);
     expect(result.checked).toBe(2);
   });

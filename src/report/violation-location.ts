@@ -1,8 +1,8 @@
 /**
- * Место нарушения из строки гейта: `файл:строка: текст`, `файл: текст`,
- * `package.json › scripts.test: текст` (место внутри файла — часть текста).
- * Строка без пути к файлу — `file: null`: в отчёте она идёт без места, а не
- * теряется.
+ * The place of a violation from a gate line: `file:line: text`, `file: text`,
+ * `package.json › scripts.test: text` (a place inside the file is part of the text).
+ * A line without a file path gives `file: null`: in the report it goes without a place rather than
+ * getting lost.
  */
 export function violationLocation(violation: string): {
   readonly file: string | null;

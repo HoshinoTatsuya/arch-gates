@@ -9,29 +9,29 @@ import type { ShellWord } from './types/shell-word.type';
 import type { UnresolvedCall } from './types/unresolved-call.type';
 
 /**
- * Вызовы программ `programs` в скрипте оболочки — по дереву разбора
- * (`parseShell`), а не по словам: имя программы ищется только в ПОЗИЦИИ
- * команды, после присваиваний и обёрток. Прежний поиск по словам засчитывал
- * `jest --outputFile=reports/jest-groups` вызовом `jest-groups`, `rm -rf
- * node_modules/jest` и `pnpm add -D jest` — вызовом jest, и не видел `sh -c
- * 'jest'`, `(jest)`, `$(jest)` и `node node_modules/jest/bin/jest.js`.
+ * Calls of the `programs` in a shell script — over the parse tree
+ * (`parseShell`), not over words: the program name is looked for only in COMMAND
+ * POSITION, after assignments and wrappers. The previous search over words counted
+ * `jest --outputFile=reports/jest-groups` as a call of `jest-groups`, `rm -rf
+ * node_modules/jest` and `pnpm add -D jest` as a call of jest, and did not see `sh -c
+ * 'jest'`, `(jest)`, `$(jest)` and `node node_modules/jest/bin/jest.js`.
  *
- * Что раскрывается:
- *  - вложенные команды: подоболочки, группы, ветки `if`/`case`, циклы, тела
- *    функций, `$(…)`, обратные кавычки, `<(…)`, подстановки в here-документах;
- *  - обёртки PROGRAM_WRAPPERS (`env`, `time`, `nice`, `timeout 10`, `xargs`…);
- *  - менеджеры пакетов: `npx`/`pnpx`/`bunx`, `pnpm|yarn|bun [exec|dlx|x]`,
- *    `npm exec|x`, `yarn run <bin>`; прочие подкоманды (`pnpm add jest`,
- *    `npm run test`) программу не запускают;
- *  - `node`/`nodejs [ключи] <скрипт>` — программа по имени скрипта
- *    (`node_modules/jest/bin/jest.js` → `jest`); `node -e` — не определяется;
- *  - `sh|bash|… -c '<скрипт>'`, `bash <<EOF`, `eval`, `concurrently "…"`,
- *    `npx -c`, `env -S` — скрипт разбирается рекурсивно, окружение наследуется;
- *  - `export ИМЯ=значение` раньше в скрипте — окружение следующих вызовов.
+ * What is expanded:
+ *  - nested commands: subshells, groups, `if`/`case` branches, loops, function
+ *    bodies, `$(…)`, backquotes, `<(…)`, substitutions in here-documents;
+ *  - the PROGRAM_WRAPPERS wrappers (`env`, `time`, `nice`, `timeout 10`, `xargs`…);
+ *  - package managers: `npx`/`pnpx`/`bunx`, `pnpm|yarn|bun [exec|dlx|x]`,
+ *    `npm exec|x`, `yarn run <bin>`; other subcommands (`pnpm add jest`,
+ *    `npm run test`) do not run the program;
+ *  - `node`/`nodejs [flags] <script>` — the program by the script name
+ *    (`node_modules/jest/bin/jest.js` → `jest`); `node -e` is not determined;
+ *  - `sh|bash|… -c '<script>'`, `bash <<EOF`, `eval`, `concurrently "…"`,
+ *    `npx -c`, `env -S` — the script is parsed recursively, the environment is inherited;
+ *  - `export NAME=value` earlier in the script is the environment of the following calls.
  *
- * Чего не видно — и это отдельный ответ, а не «вызова нет»: программа задана
- * подстановкой (`$J`, `"$@"`), скрипт `sh -c "$X"` или `eval "$X"` —
- * `unresolved`. Скрипт, который не разбирается, — `ok: false`.
+ * What is not visible — and that is a separate answer, not "no call": a program set
+ * by a substitution (`$J`, `"$@"`), a script `sh -c "$X"` or `eval "$X"` —
+ * `unresolved`. A script that does not parse is `ok: false`.
  */
 export function findProgramCalls(script: string, programs: readonly string[]): ProgramCalls {
   const wanted = new Set(programs);
@@ -127,7 +127,7 @@ export function findProgramCalls(script: string, programs: readonly string[]): P
     }
   };
 
-  /** Вложенный скрипт из текста аргумента: разбирается и обходится с тем же окружением. */
+  /** A nested script from the text of an argument: it is parsed and walked with the same environment. */
   const visitScript = (
     text: string,
     line: number,
@@ -136,7 +136,7 @@ export function findProgramCalls(script: string, programs: readonly string[]): P
   ): void => {
     const parsed = parseShell(text);
     if (!parsed.ok) {
-      unresolved.push({ reason: `вложенный скрипт не разобран: ${parsed.reason}`, line, text });
+      unresolved.push({ reason: `nested script not parsed: ${parsed.reason}`, line, text });
       return;
     }
     visit(parsed.commands, exported, via);
@@ -159,15 +159,15 @@ export function findProgramCalls(script: string, programs: readonly string[]): P
     const giveUp = (reason: string): void => {
       unresolved.push({ reason, line, text: textOf(words) });
     };
-    /** Текст слова, известный без исполнения; иначе отказ «не определено». */
+    /** The text of a word known without execution; otherwise a "not determined" refusal. */
     const scriptOf = (word: ShellWord | undefined, what: string): string | null => {
       if (word === undefined) {
-        giveUp(`${what}: нет скрипта`);
+        giveUp(`${what}: no script`);
         return null;
       }
       const text = staticWordText(word);
       if (text === null) {
-        giveUp(`${what}: скрипт задан подстановкой ${word.raw}`);
+        giveUp(`${what}: script set by a substitution ${word.raw}`);
       }
       return text;
     };
@@ -190,7 +190,7 @@ export function findProgramCalls(script: string, programs: readonly string[]): P
     };
 
     if (words.length === 0) {
-      // Только присваивания: `export` без команды — нет, это `A=1` для оболочки.
+      // Only assignments: `export` without a command does not count, it is `A=1` for the shell.
       return;
     }
     for (;;) {
@@ -200,7 +200,7 @@ export function findProgramCalls(script: string, programs: readonly string[]): P
       }
       const name = programNameOf(word);
       if (name === null) {
-        giveUp(`программа задана подстановкой ${word.raw}`);
+        giveUp(`program set by a substitution ${word.raw}`);
         return;
       }
       if (wanted.has(name)) {
@@ -278,7 +278,7 @@ export function findProgramCalls(script: string, programs: readonly string[]): P
         if (wrapper.joinsScript === true) {
           const rest = words.slice(index).map((item) => staticWordText(item));
           if (rest.some((item) => item === null)) {
-            giveUp(`${name}: команда задана подстановкой`);
+            giveUp(`${name}: command set by a substitution`);
             return;
           }
           visitScript(rest.join(' '), line, env, [...via]);
@@ -316,7 +316,7 @@ export function findProgramCalls(script: string, programs: readonly string[]): P
         skipFlags(MANAGER_VALUED);
         const sub = staticWordText(words[index] ?? { parts: [], raw: '' });
         if (sub === null) {
-          giveUp(`${name}: подкоманда задана подстановкой`);
+          giveUp(`${name}: subcommand set by a substitution`);
           return;
         }
         if (MANAGER_EXEC.has(sub) || ((name === 'yarn' || name === 'bun') && sub === 'run')) {
@@ -336,7 +336,7 @@ export function findProgramCalls(script: string, programs: readonly string[]): P
                 const rest = text === '--shell-mode' ? words.slice(index) : words.slice(index, index + 1);
                 const parts = rest.map((item) => staticWordText(item));
                 if (parts.some((item) => item === null) || parts.length === 0) {
-                  giveUp(`${name} ${sub} ${text}: скрипт задан подстановкой`);
+                  giveUp(`${name} ${sub} ${text}: script set by a substitution`);
                   return;
                 }
                 visitScript(parts.join(' '), line, env, [...via]);
@@ -349,8 +349,8 @@ export function findProgramCalls(script: string, programs: readonly string[]): P
           }
           continue;
         }
-        // `pnpm jest`, `yarn jest`, `bun jest` запускают бинарь пакета; прочие
-        // подкоманды (`add`, `install`, `run test`) — свои действия менеджера.
+        // `pnpm jest`, `yarn jest`, `bun jest` run the package binary; other
+        // subcommands (`add`, `install`, `run test`) are the manager's own actions.
         if (name !== 'npm' && wanted.has(sub)) {
           via.push(name);
           continue;
@@ -370,7 +370,7 @@ export function findProgramCalls(script: string, programs: readonly string[]): P
           }
           const flag = text.includes('=') ? text.slice(0, text.indexOf('=')) : text;
           if (NODE_EVAL.has(flag)) {
-            // Программа — код на JS в аргументе, а не скрипт: имени нет.
+            // The program is JS code in an argument, not a script: there is no name.
             return;
           }
           if (!text.includes('=') && NODE_VALUED.has(text)) {
@@ -383,7 +383,7 @@ export function findProgramCalls(script: string, programs: readonly string[]): P
         via.push(name);
         const scriptName = programNameOf(words[index] as ShellWord);
         if (scriptName === null) {
-          giveUp(`${name}: скрипт задан подстановкой ${(words[index] as ShellWord).raw}`);
+          giveUp(`${name}: script set by a substitution ${(words[index] as ShellWord).raw}`);
           return;
         }
         if (!wanted.has(scriptName)) {
@@ -421,13 +421,13 @@ export function findProgramCalls(script: string, programs: readonly string[]): P
           return;
         }
         if (index >= words.length) {
-          // Скрипт со стандартного ввода: here-документ или here-строка.
+          // A script from standard input: a here-document or a here-string.
           for (const redirect of command.redirects) {
             if (redirect.heredoc !== undefined) {
               if (redirect.heredoc.quoted || redirect.heredoc.nested.length === 0) {
                 visitScript(redirect.heredoc.body, line, env, [...via, `${name} <<`]);
               } else {
-                giveUp(`${name} <<: скрипт содержит подстановки`);
+                giveUp(`${name} <<: the script contains substitutions`);
               }
             } else if (redirect.operator === '<<<') {
               const text = scriptOf(redirect.target, `${name} <<<`);
@@ -437,13 +437,13 @@ export function findProgramCalls(script: string, programs: readonly string[]): P
             }
           }
         }
-        // `bash scripts/x.sh` исполняет файл: он судится, если назван хуком.
+        // `bash scripts/x.sh` executes a file: it is judged if it is named as a hook.
         return;
       }
       if (name === 'eval') {
         const rest = words.slice(index + 1).map((item) => staticWordText(item));
         if (rest.some((item) => item === null)) {
-          giveUp('eval: скрипт задан подстановкой');
+          giveUp('eval: script set by a substitution');
           return;
         }
         visitScript(rest.join(' '), line, env, [...via, 'eval']);
@@ -454,7 +454,7 @@ export function findProgramCalls(script: string, programs: readonly string[]): P
         while (index < words.length) {
           const text = staticWordText(words[index] as ShellWord);
           if (text === null) {
-            giveUp(`concurrently: команда задана подстановкой ${(words[index] as ShellWord).raw}`);
+            giveUp(`concurrently: command set by a substitution ${(words[index] as ShellWord).raw}`);
           } else if (text.startsWith('-')) {
             if (!text.includes('=') && CONCURRENTLY_VALUED.has(text)) {
               index += 1;

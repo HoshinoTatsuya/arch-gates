@@ -1,13 +1,13 @@
 import { execFileSync } from 'node:child_process';
 
 /**
- * Есть ли у корня репозитория рабочее дерево git.
+ * Whether the repository root has a git work tree.
  *
- * Внутри образа сборки его нет: `.dockerignore` собирает контекст запретом по
- * умолчанию и `.git` не пускает, а в образе может не быть и самого git. Гейты,
- * которые спрашивают git, вне рабочего дерева обязаны проверять ДРУГОЕ
- * утверждение (файл доехал), а не пропускать проверку: проверки на коммите
- * считают пропуск отказом (`scripts/assert-no-skipped-tests.cjs`).
+ * Inside a build image there is none: `.dockerignore` builds the context with a deny by
+ * default and does not let `.git` in, and the image may not have git itself. Gates
+ * that ask git must, outside a work tree, check a DIFFERENT
+ * statement (the file arrived) instead of skipping the check: the commit checks
+ * treat a skip as a failure (`scripts/assert-no-skipped-tests.cjs`).
  */
 export function isInsideGitWorkTree(root: string): boolean {
   try {

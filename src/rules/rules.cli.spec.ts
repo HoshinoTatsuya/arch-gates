@@ -5,15 +5,15 @@ import { join } from 'node:path';
 import { fixtureProject } from '../testing/fixture-project';
 
 /**
- * Фабрики правил — тонкая обёртка над evaluate*: регистрируют describe/it в
- * спеке ПРОЕКТА. Проверяется собранный пакет (dist) настоящим jest на
- * проекте-фикстуре: так видно и что зелёное дерево проходит, и что каждое
- * нарушение действительно роняет проверку, и что ARCH_UPDATE=1 только понижает.
+ * The rule factories are a thin wrapper over evaluate*: they register describe/it in
+ * the PROJECT's spec. The built package (dist) is checked with real jest on
+ * a fixture project: this shows that a green tree passes, that each
+ * violation really fails its check, and that ARCH_UPDATE=1 only lowers.
  */
 const DIST_RULES = join(__dirname, '..', '..', 'dist', 'rules', 'rules.js');
 const JEST = join(__dirname, '..', '..', 'node_modules', '.bin', 'jest');
 if (!existsSync(DIST_RULES)) {
-  throw new Error(`нет ${DIST_RULES}: сначала pnpm run build`);
+  throw new Error(`no ${DIST_RULES}: run pnpm run build first`);
 }
 
 const GATES_SPEC = `
@@ -29,7 +29,7 @@ rules.noEmptyDirectories(config, { minVisited: 0 });
 rules.typeCheckNotSuppressed(config, { tsconfigs: { 'tsconfig.json': 0 } });
 `;
 
-/** Директива собрана из частей: иначе форматтер переписал бы её в исходнике спеки. */
+/** The directive is assembled from parts: otherwise the formatter would rewrite it in the spec source. */
 const IGNORE = ['@ts', 'ignore'].join('-');
 const TSCONFIG = JSON.stringify({ include: ['src'] });
 
@@ -39,10 +39,10 @@ interface Outcome {
   readonly passed: number;
 }
 
-/** Каталог библиотеки: её drizzle-orm (devDependency) — для фикстуры миграций. */
+/** The library directory: its drizzle-orm (devDependency) is for the migrations fixture. */
 const LIBRARY_ROOT = join(__dirname, '..', '..');
 
-/** Гейт разрушающего DDL: пути от корня, drizzle-orm — библиотеки (абсолютный путь). */
+/** The destructive DDL gate: paths from the root, drizzle-orm of the library (an absolute path). */
 const MIGRATIONS_SPEC = `
 const { rules } = require(${JSON.stringify(DIST_RULES)});
 rules.destructiveMigrations({ root: ${'__ROOT__'} }, {
@@ -72,7 +72,9 @@ const runGates = (root: string, env: Record<string, string> = {}, spec: string =
     },
   );
   if (!existsSync(report)) {
-    throw new Error(`вложенный jest не записал отчёт (код ${result.status}): ${result.stderr.slice(-2000)}`);
+    throw new Error(
+      `the nested jest did not write a report (code ${result.status}): ${result.stderr.slice(-2000)}`,
+    );
   }
   const parsed = JSON.parse(readFileSync(report, 'utf8')) as {
     numPassedTests: number;
@@ -87,7 +89,7 @@ const runGates = (root: string, env: Record<string, string> = {}, spec: string =
   };
 };
 
-describe('rules: обёртка jest на проекте-фикстуре', () => {
+describe('rules: the jest wrapper on a fixture project', () => {
   const projects: Array<{ cleanup(): void }> = [];
   afterAll(() => {
     for (const project of projects) {
@@ -100,7 +102,7 @@ describe('rules: обёртка jest на проекте-фикстуре', () =
     return project.root;
   };
 
-  it('чистое дерево — все проверки зелёные', () => {
+  it('a clean tree — all checks are green', () => {
     const root = make({
       'src/a.ts': 'export const a = 1;\n',
       'src/b.ts': 'export class B {}\n',
@@ -112,11 +114,11 @@ describe('rules: обёртка jest на проекте-фикстуре', () =
     const outcome = runGates(root);
     expect(outcome.failed).toEqual([]);
     expect(outcome.status).toBe(0);
-    // 5 + 5 + 3 + 5 проверок (по одной — контроль правила) — выборка проверок не выродилась.
+    // 5 + 5 + 3 + 5 checks (one each is the rule control) — the sample of checks did not degenerate.
     expect(outcome.passed).toBe(18);
   });
 
-  it('каждое нарушение роняет СВОЮ проверку', () => {
+  it('each violation fails ITS OWN check', () => {
     const root = make({
       'src/a.ts': 'export const a = 1;\nexport const b = 2;\n',
       'src/gone.ts': 'export const g = 1;\n',
@@ -131,19 +133,19 @@ describe('rules: обёртка jest на проекте-фикстуре', () =
     expect(outcome.status).toBe(1);
     expect(outcome.failed.sort()).toEqual(
       [
-        'вне списка допущений нарушений нет',
-        'список допущений не содержит устаревших записей',
-        // Числовая запись без замороженной базы и пустая причина часов.
-        'у каждого допущения названа причина',
-        'у каждого допущения названа причина',
-        'нет ни одного пустого каталога',
-        'ни в одном проверяемом файле нет директив подавления ts-nocheck и ts-ignore',
+        'no violations outside the allowance list',
+        'the allowance list contains no stale entries',
+        // A numeric entry without a frozen baseline and an empty reason of the clock rule.
+        'every allowance names a reason',
+        'every allowance names a reason',
+        'there is not a single empty directory',
+        'no checked file contains the ts-nocheck and ts-ignore suppression directives',
       ].sort(),
     );
   });
 
-  it('allowlist, которого нет, — отказ набора, а не пустой список', () => {
-    // Всё прочее в фикстуре исправно: единственная причина отказа — нет файла.
+  it('an allowlist that does not exist is a refusal of the suite, not an empty list', () => {
+    // Everything else in the fixture is correct: the only reason for the refusal is the missing file.
     const root = make({
       'src/a.ts': 'export const a = 1;\n',
       'src/b.ts': 'export const b = 1;\n',
@@ -153,11 +155,11 @@ describe('rules: обёртка jest на проекте-фикстуре', () =
     });
     const outcome = runGates(root);
     expect(outcome.status).toBe(1);
-    // Набор не собрался: тихий пустой список дал бы зелёные проверки.
+    // The suite did not build: a silent empty list would give green checks.
     expect(outcome.passed).toBe(0);
   });
 
-  it('выборка меньше порога — «не выродилась» краснеет, остальное зелёное', () => {
+  it('a sample below the threshold — "did not degenerate" goes red, the rest is green', () => {
     const root = make({
       'src/a.ts': 'export const a = 1;\n',
       'src/a.spec.ts': "it('a', () => expect(1).toBe(1));\n",
@@ -166,10 +168,10 @@ describe('rules: обёртка jest на проекте-фикстуре', () =
       'tsconfig.json': TSCONFIG,
     });
     const outcome = runGates(root, { MIN_SAMPLE: '5' });
-    expect(outcome.failed).toEqual(['выборка не выродилась']);
+    expect(outcome.failed).toEqual(['the sample did not degenerate']);
   });
 
-  it('ARCH_UPDATE=1 только понижает: устаревшее уходит, нового нарушителя не вносит', () => {
+  it('ARCH_UPDATE=1 only lowers: the stale goes away, a new offender is not added', () => {
     const root = make({
       'src/a.ts': 'export const a = 1;\nexport const b = 2;\n',
       'src/c.ts': 'export const c = 1;\nexport const d = 2;\nexport const e = 3;\n',
@@ -182,11 +184,11 @@ describe('rules: обёртка jest на проекте-фикстуре', () =
   });
 
   /**
-   * Аудит 15.11.2026: числовая запись прежнего формата — только из
-   * замороженной базы; новая (`src/c.ts`) — необъяснённая. ARCH_UPDATE=1
-   * понижает и базу.
+   * Audit 15.11.2026: a numeric entry of the previous format only from the
+   * frozen baseline; a new one (`src/c.ts`) is unexplained. ARCH_UPDATE=1
+   * lowers the baseline too.
    */
-  it('числовая запись — только из замороженной базы; ARCH_UPDATE=1 понижает и базу', () => {
+  it('a numeric entry only from the frozen baseline; ARCH_UPDATE=1 lowers the baseline too', () => {
     const files = {
       'src/a.ts': 'export const a = 1;\nexport const b = 2;\n',
       'src/c.ts': 'export const c = 1;\nexport const d = 2;\n',
@@ -199,22 +201,25 @@ describe('rules: обёртка jest на проекте-фикстуре', () =
       ...files,
       'allow/multi.json': JSON.stringify({
         'src/a.ts': 2,
-        'src/c.ts': { count: 2, reason: 'две константы одного контракта, разносятся отдельной правкой' },
+        'src/c.ts': {
+          count: 2,
+          reason: 'two constants of one contract, they are separated by a separate edit',
+        },
       }),
     });
     expect(runGates(frozen, { BASELINE: 'allow/legacy.json' }).failed).toEqual([]);
     const added = make({ ...files, 'allow/multi.json': JSON.stringify({ 'src/a.ts': 2, 'src/c.ts': 2 }) });
     expect(runGates(added, { BASELINE: 'allow/legacy.json' }).failed).toEqual([
-      'у каждого допущения названа причина',
+      'every allowance names a reason',
     ]);
     runGates(frozen, { BASELINE: 'allow/legacy.json', ARCH_UPDATE: '1' });
     expect(JSON.parse(readFileSync(join(frozen, 'allow/legacy.json'), 'utf8'))).toEqual({ 'src/a.ts': 2 });
   });
 
   /**
-   * Фабрика гейта разрушающего DDL (внешний аудит 14.11.2026: прежде у
-   * evaluateDestructiveMigrations её не было). Миграции фикстуры: DROP COLUMN
-   * требует причины, CREATE TABLE — нет.
+   * The factory of the destructive DDL gate (external audit 14.11.2026: previously
+   * evaluateDestructiveMigrations did not have one). The fixture migrations: DROP COLUMN
+   * requires a reason, CREATE TABLE does not.
    */
   const migrationFiles = (allowlist: unknown): Record<string, string> => ({
     'db/migrations/meta/_journal.json': JSON.stringify({
@@ -227,14 +232,15 @@ describe('rules: обёртка jest на проекте-фикстуре', () =
     'allow/ddl.json': JSON.stringify(allowlist),
   });
 
-  it('destructiveMigrations: запись с причиной — все пять проверок зелёные', () => {
+  it('destructiveMigrations: an entry with a reason — all five checks are green', () => {
     const root = make(
       migrationFiles([
         {
           migration: '0000_init',
           operation: 'DROP COLUMN',
           objects: ['t.legacy'],
-          reason: 'Прежняя версия колонку не читает и не пишет: проверено по коду и по логам запросов.',
+          reason:
+            'The previous version does not read or write the column: checked against the code and the query logs.',
         },
       ]),
     );
@@ -243,11 +249,11 @@ describe('rules: обёртка jest на проекте-фикстуре', () =
     expect(outcome.passed).toBe(5);
   });
 
-  it('destructiveMigrations: без записи краснеет «записана в allowlist», остальное зелёное', () => {
+  it('destructiveMigrations: without an entry "written in the allowlist" goes red, the rest is green', () => {
     const root = make(migrationFiles([]));
     const outcome = runGates(root, {}, MIGRATIONS_SPEC);
     expect(outcome.status).toBe(1);
-    expect(outcome.failed).toEqual(['операция, требующая причины, записана в allowlist']);
+    expect(outcome.failed).toEqual(['an operation that requires a reason is written in the allowlist']);
     expect(outcome.passed).toBe(4);
   });
 });

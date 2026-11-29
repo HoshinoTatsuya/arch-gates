@@ -8,30 +8,30 @@ import type { TypeProgram } from '../types/type-program.type';
 import { ts } from './typescript-api';
 
 /**
- * Путь в форме, которой компилятор называет файлы на ЛЮБОЙ ОС: через `/`.
- * На Windows `join` даёт `C:\repo\src\x.ts`, а хост компилятора спрашивает
- * `C:/repo/src/x.ts` — ключ виртуального файла в форме ОС не находился, и
- * контрольный пример «не попадал в программу».
+ * A path in the form in which the compiler names files on ANY OS: with `/`.
+ * On Windows `join` gives `C:\repo\src\x.ts`, while the compiler host asks for
+ * `C:/repo/src/x.ts`: the key of a virtual file in the OS form was not found, and
+ * the control example "did not get into the program".
  */
 const toPosixPath = (path: string): string => path.replace(/\\/g, '/');
 
 /**
- * Сколько программ держит кэш процесса: программа — это весь граф типов
- * проекта, у сервиса на NestJS ~0.9 ГБ. Прежние 4 давали до 3.6 ГБ в одном
- * воркере jest; одна — потолок памяти гейтов по типам на процесс (вторая
- * конфигурация вытесняет первую, а не ложится рядом).
+ * How many programs the process cache holds: a program is the whole type graph
+ * of the project, ~0.9 GB for a NestJS service. The former 4 gave up to 3.6 GB in one
+ * jest worker; one is the memory ceiling of the type-based gates per process (a second
+ * configuration evicts the first instead of lying next to it).
  */
 const CACHE_LIMIT = 1;
 
 type CachedProgram = {
   readonly program: TS.Program;
-  /** Опции и корневые файлы, из которых программа построена. */
+  /** Options and root files the program was built from. */
   readonly inputs: string;
-  /** Отметки (`mtime:size`) каждого файла программы, включая lib и типы. */
+  /** Stamps (`mtime:size`) of every program file, including lib and types. */
   readonly stamps: ReadonlyMap<string, string>;
 };
 
-/** Программы по `корень + tsconfig`, свежие первыми не храним — порядок Map = давность использования. */
+/** Programs by `root + tsconfig`; fresh ones are not stored first: Map order = recency of use. */
 const programs = new Map<string, CachedProgram>();
 
 const stampOf = (fileName: string): string => {
@@ -39,11 +39,11 @@ const stampOf = (fileName: string): string => {
     const stat = statSync(fileName);
     return `${stat.mtimeMs}:${stat.size}`;
   } catch {
-    return 'нет файла';
+    return 'no file';
   }
 };
 
-/** Кэшированная программа, если ни опции, ни корневые файлы, ни один файл программы не менялись. */
+/** The cached program, if neither the options, nor the root files, nor any program file changed. */
 const freshCached = (key: string, inputs: string): TS.Program | undefined => {
   const cached = programs.get(key);
   if (cached === undefined) {
@@ -73,23 +73,23 @@ const remember = (key: string, inputs: string, program: TS.Program): void => {
 };
 
 /**
- * Программа TypeScript с опциями сборки проекта (по умолчанию
- * `tsconfig.build.json` — его читает `nest build`). Гейтам по ТИПАМ нужна
- * программа, а не разбор текста: «потомок ли Error», «что попадёт в
- * design:paramtypes» решает проверка типов, и разбор текста ошибается в каждой
- * форме, которую не перечислил.
+ * A TypeScript program with the project's build options (by default
+ * `tsconfig.build.json`, which `nest build` reads). Gates on TYPES need
+ * a program, not text parsing: "is it a descendant of Error", "what ends up in
+ * design:paramtypes" is decided by type checking, and text parsing errs in every
+ * form it did not enumerate.
  *
- * Опции читаются из файла, а не повторяются. Меняются только опции вывода.
- * `virtualFiles` (путь от корня → текст) — контрольные примеры через ТУ ЖЕ
- * сборку, что и дерево. Пути — в форме компилятора (через `/`) на любой ОС.
+ * Options are read from the file, not repeated. Only output options change.
+ * `virtualFiles` (path from the root → text) are control examples through THE SAME
+ * build as the tree. Paths are in the compiler form (with `/`) on any OS.
  *
- * Кэш процесса (0.5.0): программа дерева строится один раз на `корень +
- * tsconfig`, пока не изменились опции, список корневых файлов и отметка
- * (`mtime:size`) ни одного файла программы — включая lib и типы зависимостей.
- * Изменённый файл — новая программа, а не устаревший ответ. Программа с
- * виртуальными файлами не кэшируется, но берёт у свежей программы дерева уже
- * разобранные файлы (lib, типы): контрольный пример прежде разбирал lib заново.
- * Кэш ограничен `CACHE_LIMIT` программами — давние вытесняются.
+ * Process cache (0.5.0): the tree program is built once per `root +
+ * tsconfig`, as long as neither the options, nor the list of root files, nor the stamp
+ * (`mtime:size`) of any program file changed, including lib and dependency types.
+ * A changed file gives a new program, not a stale answer. A program with
+ * virtual files is not cached, but takes the already parsed files (lib, types)
+ * from a fresh tree program: the control example used to parse lib again.
+ * The cache is limited to `CACHE_LIMIT` programs; older ones are evicted.
  */
 export function createProgram(
   config: ArchConfig,
@@ -115,19 +115,19 @@ export function createProgram(
     remember(key, inputs, program);
     return program;
   }
-  // Корень вывода — корень репозитория: иначе компилятор требует rootDir для
-  // программы из одного каталога.
+  // The output root is the repository root: otherwise the compiler requires rootDir for
+  // a program from one directory.
   options.rootDir = config.root;
   const absolute = new Map(
     [...virtualFiles].map(([path, text]) => [toPosixPath(join(config.root, toPosixPath(path))), text]),
   );
   const host = ts.createCompilerHost(options, true);
   const { fileExists, readFile, getSourceFile, directoryExists } = host;
-  // Компилятор спрашивает файлы и каталоги уже в форме с `/` (normalizePath) — ключи
-  // приведены к ней выше, сами вопросы приводить не к чему.
+  // The compiler asks for files and directories already in the `/` form (normalizePath): the keys
+  // were converted to it above, the questions themselves need no conversion.
   host.fileExists = (fileName) => absolute.has(fileName) || fileExists(fileName);
-  // Резолвер сперва спрашивает каталог: без этого `./соседний` из файла в
-  // памяти не находится.
+  // The resolver asks for the directory first: without this, `./neighbour` from an in-memory
+  // file is not found.
   host.directoryExists = (directory) =>
     [...absolute.keys()].some((fileName) => fileName.startsWith(`${directory}/`)) ||
     (directoryExists?.(directory) ?? true);

@@ -7,10 +7,10 @@ import { deepFreeze } from '../deep-freeze';
 import type { ArchConfig } from '../types/arch-config.type';
 
 /**
- * Контрольный пример: КАЖДАЯ форма, которую гейт обязан узнать, и ни одна
- * разрешённая. Прогоняется через ту же сборку (опции и lib проекта), что и
- * дерево: lib без `Error` или иная резолюция типов дали бы ноль находок на
- * дереве — и «нарушений нет» читалось бы как исправность.
+ * The control example: EACH form the gate must recognise, and none of the
+ * allowed ones. It runs through the same build (the project's options and lib) as the
+ * tree: a lib without `Error` or another type resolution would give zero findings on the
+ * tree — and "no violations" would read as correctness.
  */
 const CONTROL_SOURCE = [
   'export class Local extends RangeError {}',
@@ -25,7 +25,7 @@ const CONTROL_SOURCE = [
   "  public allowed(): unknown { return [new Map(), new URL('http://a'), new Date(), new Promise(() => undefined)]; }",
   '}',
   "export function free(): Error { return new SyntaxError('x'); }",
-  // 0.5.0: Reflect.construct и члены объектного литерала модуля.
+  // 0.5.0: Reflect.construct and members of a module object literal.
   "export const reflected = (): unknown => Reflect.construct(Error, ['x']);",
   'export const handlers = {',
   "  run(): Error { return new Error('x'); },",
@@ -35,7 +35,7 @@ const CONTROL_SOURCE = [
   '',
 ].join('\n');
 
-/** Места, которые контрольный пример обязан дать: по одному на форму. */
+/** The places the control example must give: one per form. */
 export const HAND_BUILT_ERROR_CONTROL_SITES: Readonly<Record<string, number>> = {
   'Forms.direct': 1,
   'Forms.called': 1,
@@ -51,21 +51,21 @@ export const HAND_BUILT_ERROR_CONTROL_SITES: Readonly<Record<string, number>> = 
 };
 
 /**
- * Прогнать контрольный пример под `controlPath` (от корня; файла на диске нет,
- * он живёт в памяти). Возвращает диагностики компилятора по нему (обязаны быть
- * пусты: пример, который не собирается, ничего не доказывает) и найденные места.
+ * Run the control example under `controlPath` (from the root; there is no file on disk,
+ * it lives in memory). Returns the compiler diagnostics for it (they must be
+ * empty: an example that does not compile proves nothing) and the found places.
  */
 export function checkHandBuiltErrorControl(
   config: ArchConfig,
   controlPath: string,
   tsconfig?: string,
 ): { readonly diagnostics: readonly string[]; readonly sites: Readonly<Record<string, number>> } {
-  // Путь контрольного примера — в форме компилятора (`/`): на Windows вызывающий
-  // мог собрать его `join`'ом с обратными косыми.
+  // The control example path in the compiler's form (`/`): on Windows the caller
+  // could have built it with `join` and backslashes.
   const control = controlPath.replace(/\\/g, '/');
-  // Файл кладётся под корень (`join(root, путь)`), а ищется в программе по
-  // хвосту пути. Абсолютный путь или `..` дали бы другой файл, чем искомый, и
-  // отказ «не попал в программу» указывал бы не туда.
+  // The file is put under the root (`join(root, path)`), and is looked up in the program by
+  // the path tail. An absolute path or `..` would give a different file than the sought one, and
+  // the refusal "did not get into the program" would point to the wrong place.
   if (
     control === '' ||
     posix.isAbsolute(control) ||
@@ -73,13 +73,13 @@ export function checkHandBuiltErrorControl(
     control.split('/').includes('..')
   ) {
     throw new Error(
-      `контрольный пример ${controlPath}: путь обязан быть относительным от корня проекта без «..»`,
+      `control example ${controlPath}: the path must be relative to the project root without ".."`,
     );
   }
   const program = asTsProgram(createProgram(config, tsconfig, new Map([[control, CONTROL_SOURCE]])));
   const files = program.getSourceFiles().filter((sourceFile) => sourceFile.fileName.endsWith(`/${control}`));
   if (files.length !== 1) {
-    throw new Error(`контрольный пример ${controlPath} не попал в программу (${files.length} файлов)`);
+    throw new Error(`control example ${controlPath} did not get into the program (${files.length} files)`);
   }
   const diagnostics = ts
     .getPreEmitDiagnostics(program, files[0])

@@ -1,9 +1,9 @@
 import { splitSqlStatements } from './split-sql-statements';
 
-describe('splitSqlStatements: разбор SQL миграции на операторы', () => {
-  it('делит по ; верхнего уровня и вырезает комментарии обоих видов', () => {
+describe('splitSqlStatements: splitting migration SQL into statements', () => {
+  it('splits by top-level ; and cuts out comments of both kinds', () => {
     const statements = splitSqlStatements(
-      '-- шапка; с точкой с запятой\nCREATE TABLE "a" ("x" int);/* блок; /* вложенный; */ */\nDROP TABLE "b";',
+      '-- header; with a semicolon\nCREATE TABLE "a" ("x" int);/* block; /* nested; */ */\nDROP TABLE "b";',
     );
 
     expect(statements.map((statement) => statement.masked)).toEqual([
@@ -12,11 +12,11 @@ describe('splitSqlStatements: разбор SQL миграции на опера�
     ]);
   });
 
-  it('точка с запятой и DROP внутри строки, E-строки и тела $$ оператором не считаются', () => {
+  it('a semicolon and DROP inside a string, an E-string and a $$ body do not count as a statement', () => {
     const statements = splitSqlStatements(
       [
-        "COMMENT ON COLUMN public.t.c IS 'не DROP; а ''текст''';",
-        "COMMENT ON COLUMN public.t.d IS E'косая \\' и DROP TABLE x;';",
+        "COMMENT ON COLUMN public.t.c IS 'not DROP; but ''text''';",
+        "COMMENT ON COLUMN public.t.d IS E'backslash \\' and DROP TABLE x;';",
         "DO $guard$ BEGIN RAISE EXCEPTION 'DROP TABLE y; %', 1; END $guard$;",
       ].join('\n'),
     );
@@ -26,24 +26,24 @@ describe('splitSqlStatements: разбор SQL миграции на опера�
       "COMMENT ON COLUMN public.t.d IS ''",
       'DO $body$',
     ]);
-    expect(statements[0]?.text).toContain("''текст''");
+    expect(statements[0]?.text).toContain("''text''");
   });
 
-  it('незакрытые строка, идентификатор, тело и комментарий — отказ, а не «операторов нет»', () => {
-    expect(() => splitSqlStatements("COMMENT ON COLUMN t.c IS 'x")).toThrow('незакрытый');
-    expect(() => splitSqlStatements('DROP TABLE "x')).toThrow('незакрытый');
-    expect(() => splitSqlStatements('DO $$ BEGIN')).toThrow('незакрытое тело');
-    expect(() => splitSqlStatements('/* /* */')).toThrow('незакрытый комментарий');
+  it('an unclosed string, identifier, body and comment are a refusal, not "no statements"', () => {
+    expect(() => splitSqlStatements("COMMENT ON COLUMN t.c IS 'x")).toThrow('unclosed');
+    expect(() => splitSqlStatements('DROP TABLE "x')).toThrow('unclosed');
+    expect(() => splitSqlStatements('DO $$ BEGIN')).toThrow('unclosed body');
+    expect(() => splitSqlStatements('/* /* */')).toThrow('unclosed comment');
   });
 
-  it('параметр $1 телом в долларовых кавычках не считается', () => {
+  it('the parameter $1 does not count as a dollar-quoted body', () => {
     expect(splitSqlStatements('SELECT $1, $2')).toEqual([
       { text: 'SELECT $1, $2', masked: 'SELECT $1, $2', literals: [], bodies: [], offset: 0 },
     ]);
   });
 
-  it('вынутые строки и тела — по порядку, с раскрытым удвоением; offset — после комментариев', () => {
-    const sql = "SELECT 1;\n-- шапка\n/* блок */ SELECT 'a''b', E'c\\'d\\\\', $t$ x; y $t$, $$z$$";
+  it('taken-out strings and bodies in order, with doubling expanded; offset is after comments', () => {
+    const sql = "SELECT 1;\n-- header\n/* block */ SELECT 'a''b', E'c\\'d\\\\', $t$ x; y $t$, $$z$$";
     const [first, second] = splitSqlStatements(sql);
 
     expect(first?.offset).toBe(0);
@@ -56,7 +56,7 @@ describe('splitSqlStatements: разбор SQL миграции на опера�
     });
   });
 
-  it('кусок из одних комментариев и пробелов — ноль операторов', () => {
-    expect(splitSqlStatements('-- только шапка\n  /* и блок */ ;\n')).toEqual([]);
+  it('a chunk of only comments and spaces has zero statements', () => {
+    expect(splitSqlStatements('-- only a header\n  /* and a block */ ;\n')).toEqual([]);
   });
 });

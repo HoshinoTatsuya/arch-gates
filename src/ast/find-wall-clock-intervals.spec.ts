@@ -7,244 +7,244 @@ const intervalsIn = (code: string): string[] =>
     (interval) => interval.text,
   );
 
-describe('поиск замеров длительности реальными часами', () => {
+describe('finding duration measurements with the real clock', () => {
   it.each([
     [
-      'разность с сохранённым показанием',
+      'difference with a stored reading',
       'const started = Date.now();\nconst elapsed = Date.now() - started;',
       'Date.now() - started',
     ],
     [
-      'разность двух сохранённых показаний',
+      'difference of two stored readings',
       'const t1 = performance.now();\nwork();\nconst t2 = performance.now();\nreport(t2 - t1);',
       't2 - t1',
     ],
     [
-      'матчер порядка, у которого обе стороны от часов',
+      'ordering matcher with the clock on both sides',
       'const started = Date.now();\nexpect(Date.now()).toBeLessThan(started + 5_000);',
       'expect(Date.now()).toBeLessThan(started + 5_000)',
     ],
     [
-      'матчер порядка через .not',
+      'ordering matcher through .not',
       'const started = new Date();\nexpect(new Date()).not.toBeGreaterThan(started);',
       'expect(new Date()).not.toBeGreaterThan(started)',
     ],
     [
-      'опрос до дедлайна',
+      'polling until a deadline',
       'const deadline = Date.now() + 1_000;\nwhile (Date.now() < deadline) { poll(); }',
       'Date.now() < deadline',
     ],
     [
-      'process.hrtime с началом отсчёта',
+      'process.hrtime with a start point',
       'const start = process.hrtime();\nconst [seconds] = process.hrtime(start);',
       'process.hrtime(start)',
     ],
     [
-      'функция-обёртка над часами',
+      'a wrapper function over the clock',
       'const now = () => new Date().getTime();\nconst started = now();\nconst took = now() - started;',
       'now() - started',
     ],
     [
-      // Ветка Number(...)/BigInt(...) разбора не была покрыта ни одним
-      // случаем: переписывая её под strict-режим, доказать сохранность
-      // поведения было нечем. Показание, обёрнутое в Number, обязано
-      // остаться показанием.
-      'показание, обёрнутое в Number',
+      // The Number(...)/BigInt(...) parsing branch was not covered by a single
+      // case: when rewriting it for strict mode, there was nothing to prove the behaviour
+      // was preserved. A reading wrapped in Number must
+      // stay a reading.
+      'a reading wrapped in Number',
       'const started = Number(Date.now());\nconst elapsed = Number(Date.now()) - started;',
       'Number(Date.now()) - started',
     ],
     [
-      'показание, обёрнутое в BigInt',
+      'a reading wrapped in BigInt',
       'const started = BigInt(Date.now());\nconst elapsed = BigInt(Date.now()) - started;',
       'BigInt(Date.now()) - started',
     ],
     [
-      // Ветка new Date(показание) тоже не была покрыта положительным случаем:
-      // имевшиеся `new Date(Date.now() - …)` стоят среди «это не замер» и от
-      // неё не зависят. Мутация «new Date(x) никогда не показание» оставляла
-      // спеку зелёной — значит проверки этой ветки не было.
-      'показание, обёрнутое в new Date',
+      // The new Date(reading) branch was not covered by a positive case either:
+      // the existing `new Date(Date.now() - …)` are among the "not a measurement" cases and do not
+      // depend on it. The mutation "new Date(x) is never a reading" left
+      // the spec green, so this branch was not checked.
+      'a reading wrapped in new Date',
       'const started = new Date(Date.now()).getTime();\nconst elapsed = new Date(Date.now()).getTime() - started;',
       'new Date(Date.now()).getTime() - started',
     ],
     [
-      'помощник, получающий показание аргументом',
+      'a helper that receives a reading as an argument',
       'const elapsedSince = (t: number) => Date.now() - t;\nconst started = Date.now();\nexpect(elapsedSince(started)).toBeLessThan(5_000);',
       'elapsedSince(started)',
     ],
     [
-      'через globalThis и опциональную цепочку',
+      'through globalThis and optional chaining',
       'const t0 = performance.now();\nconst took = globalThis.performance?.now() - t0;',
       'globalThis.performance?.now() - t0',
     ],
     [
-      'транзитивно через переприсваивание',
+      'transitively through reassignment',
       'let mark = 0;\nmark = Date.now();\nconst copy = mark;\nconst took = Date.now() - copy;',
       'Date.now() - copy',
     ],
     [
-      'через деструктуризацию',
+      'through destructuring',
       'const [first] = [Date.now()];\nconst took = Date.now() - first;',
       'Date.now() - first',
     ],
-    // 0.5.0: равенство, матчеры равенства и близости, performance.mark/measure,
+    // 0.5.0: equality, equality and closeness matchers, performance.mark/measure,
     // timeOrigin, Temporal, console.time.
     [
-      'строгое равенство показаний',
+      'strict equality of readings',
       'const started = Date.now();\nif (Date.now() === started) { retry(); }',
       'Date.now() === started',
     ],
     [
-      'строгое неравенство показаний',
+      'strict inequality of readings',
       'const a = Date.now();\nwhile (Date.now() !== a) { spin(); }',
       'Date.now() !== a',
     ],
     [
-      'нестрогое равенство показаний',
+      'loose equality of readings',
       'const a = performance.now();\nconst same = performance.now() == a;',
       'performance.now() == a',
     ],
     [
-      'нестрогое неравенство показаний',
+      'loose inequality of readings',
       'const a = performance.now();\nconst moved = performance.now() != a;',
       'performance.now() != a',
     ],
     [
-      'матчер toBe',
+      'toBe matcher',
       'const started = Date.now();\nexpect(Date.now()).toBe(started);',
       'expect(Date.now()).toBe(started)',
     ],
     [
-      'матчер toEqual',
+      'toEqual matcher',
       'const t = new Date();\nexpect(new Date()).toEqual(t);',
       'expect(new Date()).toEqual(t)',
     ],
     [
-      'матчер toStrictEqual',
+      'toStrictEqual matcher',
       'const t = Date.now();\nexpect(Date.now()).not.toStrictEqual(t);',
       'expect(Date.now()).not.toStrictEqual(t)',
     ],
     [
-      'матчер toBeCloseTo',
+      'toBeCloseTo matcher',
       'const t = performance.now();\nexpect(performance.now()).toBeCloseTo(t, -2);',
       'expect(performance.now()).toBeCloseTo(t, -2)',
     ],
     [
-      'performance.measure — замер сам по себе',
+      'performance.measure is a measurement by itself',
       "performance.mark('a');\nwork();\nperformance.mark('b');\nconst m = performance.measure('ab', 'a', 'b');",
       "performance.measure('ab', 'a', 'b')",
     ],
     [
-      'разность startTime двух меток',
+      'difference of startTime of two marks',
       "const a = performance.mark('a');\nconst b = performance.mark('b');\nreport(b.startTime - a.startTime);",
       'b.startTime - a.startTime',
     ],
     [
-      '.duration записи из getEntriesByName',
+      '.duration of an entry from getEntriesByName',
       "const [entry] = performance.getEntriesByName('ab');\nexpect(entry.duration).toBeLessThan(100);",
       'entry.duration',
     ],
     [
-      '.duration элемента getEntriesByType',
+      '.duration of an element of getEntriesByType',
       "expect(performance.getEntriesByType('measure')[0].duration).toBeLessThan(5);",
       "performance.getEntriesByType('measure')[0].duration",
     ],
     [
-      '.duration записи в цикле по getEntries',
+      '.duration of an entry in a loop over getEntries',
       'for (const e of performance.getEntries()) { log(e.duration); }',
       'e.duration',
     ],
     [
-      'разность с performance.timeOrigin',
+      'difference with performance.timeOrigin',
       'const uptime = Date.now() - performance.timeOrigin;',
       'Date.now() - performance.timeOrigin',
     ],
     [
-      'timeOrigin + performance.now() — абсолютный момент',
+      'timeOrigin + performance.now() is an absolute moment',
       'const started = performance.timeOrigin + performance.now();\nconst took = Date.now() - started;',
       'Date.now() - started',
     ],
     [
-      'Temporal.Now и since',
+      'Temporal.Now and since',
       'const t0 = Temporal.Now.instant();\nconst took = Temporal.Now.instant().since(t0);',
       'Temporal.Now.instant().since(t0)',
     ],
     [
-      'Temporal.Instant.compare двух моментов',
+      'Temporal.Instant.compare of two moments',
       'const a = Temporal.Now.instant();\nconst b = Temporal.Now.instant();\nexpect(Temporal.Instant.compare(a, b)).toBe(-1);',
       'Temporal.Instant.compare(a, b)',
     ],
     [
-      'разность epochMilliseconds',
+      'difference of epochMilliseconds',
       'const a = Temporal.Now.zonedDateTimeISO();\nconst took = Temporal.Now.instant().epochMilliseconds - a.epochMilliseconds;',
       'Temporal.Now.instant().epochMilliseconds - a.epochMilliseconds',
     ],
     [
-      'console.timeEnd — замер, одна находка на пару',
+      'console.timeEnd is a measurement, one finding per pair',
       "console.time('step');\nwork();\nconsole.timeEnd('step');",
       "console.timeEnd('step')",
     ],
     [
-      'console.timeLog — промежуточный замер',
+      'console.timeLog is an intermediate measurement',
       "console.time('step');\nconsole.timeLog('step');",
       "console.timeLog('step')",
     ],
     [
-      // Затенение не разбирается намеренно: ошибка в сторону лишней находки.
-      'затенённое имя — лишняя находка, а не пропуск',
+      // Shadowing is deliberately not resolved: errors go toward an extra finding.
+      'a shadowed name gives an extra finding, not a miss',
       'const t = Date.now();\nfunction f(t: number) { return Date.now() - t; }',
       'Date.now() - t',
     ],
-  ])('находит: %s', (_case, code, expected) => {
+  ])('finds: %s', (_case, code, expected) => {
     expect(intervalsIn(code)).toEqual([expected]);
   });
 
   it.each([
-    ['фикстура «сутки назад» литералом', 'const вчера = new Date(Date.now() - 24 * 60 * 60 * 1000);'],
-    ['фикстура «сутки назад» постоянной', 'const вчера = Date.now() - DAY_MS;'],
-    // biome-ignore lint/suspicious/noTemplateCurlyInString: текст фикстуры содержит шаблон
-    ['уникальный префикс ключей', 'const prefix = `spec-${process.pid}-${Date.now()}`;'],
+    ['fixture "a day ago" with a literal', 'const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);'],
+    ['fixture "a day ago" with a constant', 'const yesterday = Date.now() - DAY_MS;'],
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: the fixture text contains a template
+    ['unique key prefix', 'const prefix = `spec-${process.pid}-${Date.now()}`;'],
     [
-      'поддельные часы jest',
+      'jest fake timers',
       'const started = jest.now();\nawait jest.advanceTimersByTimeAsync(1_000);\nexpect(jest.now() - started).toBe(1_000);',
     ],
-    ['сравнение с одним показанием', 'expect(job.createdAt.getTime()).toBeLessThanOrEqual(Date.now());'],
+    ['comparison with one reading', 'expect(job.createdAt.getTime()).toBeLessThanOrEqual(Date.now());'],
     [
-      'даты с аргументами — не часы',
+      'dates with arguments are not the clock',
       'const span = new Date(2026, 0, 2).getTime() - new Date(2026, 0, 1).getTime();',
     ],
     [
-      'одноимённое свойство — не переменная от часов',
+      'a property with the same name is not a clock variable',
       'const started = Date.now();\nconst took = report.started - report.finished;',
     ],
     [
-      // Форма, которую давала первая версия поиска сотнями: построитель
-      // фикстуры читает часы, а в аргумент уходит объект с моментом внутри.
-      'построитель фикстуры, читающий часы, с моментом внутри объекта',
-      'const card = (o = {}) => ({ createdAt: new Date(), ...o });\nconst вчера = new Date(Date.now() - DAY_MS);\nbuild(card({ createdAt: вчера }));',
+      // The form the first version of the search reported by the hundreds: a fixture
+      // builder reads the clock, and an object with a moment inside goes into the argument.
+      'a fixture builder that reads the clock, with a moment inside the object',
+      'const card = (o = {}) => ({ createdAt: new Date(), ...o });\nconst yesterday = new Date(Date.now() - DAY_MS);\nbuild(card({ createdAt: yesterday }));',
     ],
-    ['равенство с одним показанием', 'if (Date.now() === 0) { never(); }'],
-    ['toBe с одним показанием', 'expect(Date.now()).toBe(FIXED);'],
-    ['toEqual с датой-литералом', 'expect(job.createdAt).toEqual(new Date(0));'],
-    ['метка без замера', "performance.mark('a');\nconsole.time('x');"],
-    ['.duration не записи performance', 'expect(config.duration).toBe(5);'],
+    ['equality with one reading', 'if (Date.now() === 0) { never(); }'],
+    ['toBe with one reading', 'expect(Date.now()).toBe(FIXED);'],
+    ['toEqual with a literal date', 'expect(job.createdAt).toEqual(new Date(0));'],
+    ['a mark without a measurement', "performance.mark('a');\nconsole.time('x');"],
+    ['.duration not of a performance entry', 'expect(config.duration).toBe(5);'],
     [
-      'Temporal не из часов',
+      'Temporal not from the clock',
       "const took = Temporal.Instant.compare(Temporal.Instant.from(a), Temporal.Instant.from('2026-01-01T00:00:00Z'));",
     ],
-    ['equals не моментов', 'const same = left.equals(right);'],
-    // Имя пояса системы — не показание часов (внешний аудит 14.11.2026).
+    ['equals not of moments', 'const same = left.equals(right);'],
+    // The system time zone name is not a clock reading (external audit of 14.11.2026).
     [
       'Temporal.Now.timeZoneId',
       'const zone = Temporal.Now.timeZoneId();\nexpect(Temporal.Now.timeZoneId()).toBe(zone);',
     ],
-  ])('не находит: %s', (_case, code) => {
+  ])('does not find: %s', (_case, code) => {
     expect(intervalsIn(code)).toEqual([]);
   });
 });
 
-describe('Temporal.Now: показание часов — всё, кроме имени пояса', () => {
-  it('время суток из Temporal.Now — показание, имя пояса той же формы — нет', () => {
+describe('Temporal.Now: a clock reading is everything except the time zone name', () => {
+  it('the time of day from Temporal.Now is a reading, the time zone name of the same form is not', () => {
     expect(
       intervalsIn('const a = Temporal.Now.plainTimeISO();\nexpect(Temporal.Now.plainTimeISO()).toBe(a);'),
     ).toEqual(['expect(Temporal.Now.plainTimeISO()).toBe(a)']);
@@ -255,11 +255,11 @@ describe('Temporal.Now: показание часов — всё, кроме и�
 });
 
 /**
- * Аудит 15.11.2026: часы под псевдонимом замером не считались — спека мерила
- * длительность мимо гейта. Рядом — тот же псевдоним без замера (момент, а не
- * разность) и чужая функция с тем же именем члена.
+ * Audit of 15.11.2026: the clock under an alias did not count as a measurement: a spec measured
+ * durations past the gate. Next to it: the same alias without a measurement (a moment, not
+ * a difference) and a foreign function with the same member name.
  */
-describe('поиск замеров: часы под псевдонимом', () => {
+describe('finding measurements: the clock under an alias', () => {
   it.each([
     [
       "import { performance as perf } from 'node:perf_hooks';\nconst a = perf.now();\nreport(perf.now() - a);",

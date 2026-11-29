@@ -11,17 +11,17 @@ import type { ArchConfig } from '../types/arch-config.type';
 import { isProductionFile } from './is-production-file';
 
 /**
- * Правила алертинга Prometheus — два утверждения, и они про разное:
- *  - ПОКРЫТИЕ: каждая метрика, объявленная в рабочем коде (`findDeclaredMetrics`),
- *    встречается в выражении хоть одного правила (`alert`/`record`; с суффиксами
- *    `_total`, `_bucket`, `_count`, `_sum`, единицей) либо записана в
- *    `observeOnly` с причиной («только наблюдение»). Имя метрики не литералом —
- *    нарушение: покрытие не проверить;
- *  - СИНТАКСИС: `promtool check rules` — Prometheus отвергает файл правил
- *    ЦЕЛИКОМ, одна опечатка снимает все алерты файла. promtool не найден —
- *    `syntax: 'unchecked'`, а не «ок»: непроверенное не выглядит проверенным.
- *    `promtool` — команда запуска (`['docker', 'run', …, 'promtool']`), файлы
- *    передаются путями от корня, рабочий каталог — корень.
+ * Prometheus alerting rules — two assertions, and they are about different things:
+ *  - COVERAGE: each metric declared in production code (`findDeclaredMetrics`)
+ *    occurs in the expression of at least one rule (`alert`/`record`; with the suffixes
+ *    `_total`, `_bucket`, `_count`, `_sum`, a unit) or is written in
+ *    `observeOnly` with a reason ("observe only"). A metric name that is not a literal is a
+ *    violation: coverage cannot be checked;
+ *  - SYNTAX: `promtool check rules` — Prometheus rejects a rules file
+ *    AS A WHOLE, one typo removes all alerts of the file. promtool not found gives
+ *    `syntax: 'unchecked'`, not "ok": what is unchecked does not look checked.
+ *    `promtool` is the launch command (`['docker', 'run', …, 'promtool']`), the files
+ *    are passed as paths from the root, the working directory is the root.
  */
 export function evaluateAlertRules(
   config: ArchConfig,
@@ -52,7 +52,7 @@ export function evaluateAlertRules(
     }
     problems.push(
       ...declared.dynamic.map(
-        (line) => `${file}:${line}: имя метрики не литералом — покрытие правилами не проверить`,
+        (line) => `${file}:${line}: the metric name is not a literal — rule coverage cannot be checked`,
       ),
     );
   }
@@ -64,13 +64,13 @@ export function evaluateAlertRules(
     try {
       document = options.loadYaml(readFileSync(join(config.root, file), 'utf8'));
     } catch (error) {
-      problems.push(`${file}: не прочитан — ${failureText(error)}`);
+      problems.push(`${file}: not read — ${failureText(error)}`);
       continue;
     }
     const root = document as { groups?: unknown; spec?: { groups?: unknown } } | null;
     const groups = root?.groups ?? root?.spec?.groups;
     if (!Array.isArray(groups)) {
-      problems.push(`${file}: нет groups — это не файл правил Prometheus`);
+      problems.push(`${file}: no groups — this is not a Prometheus rules file`);
       continue;
     }
     for (const group of groups) {
@@ -79,7 +79,7 @@ export function evaluateAlertRules(
         : []) {
         const expr = (rule as { expr?: unknown }).expr;
         if (typeof expr !== 'string' && typeof expr !== 'number') {
-          problems.push(`${file}: правило без expr`);
+          problems.push(`${file}: a rule without expr`);
           continue;
         }
         rules += 1;
@@ -108,7 +108,7 @@ export function evaluateAlertRules(
   const missing = run.error !== undefined && (run.error as NodeJS.ErrnoException).code === 'ENOENT';
   const syntax = missing ? 'unchecked' : run.status === 0 ? 'ok' : 'failed';
   const syntaxOutput = missing
-    ? `${command ?? 'promtool'} не найден — синтаксис правил НЕ проверен`
+    ? `${command ?? 'promtool'} not found — the rule syntax is NOT checked`
     : `${run.stdout ?? ''}${run.stderr ?? ''}`.trim();
   return {
     metrics: [...metrics].sort(),

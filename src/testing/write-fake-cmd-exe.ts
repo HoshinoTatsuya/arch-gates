@@ -4,13 +4,13 @@ import { join } from 'node:path';
 import { tsSourcePreamble } from './ts-source-preamble';
 
 /**
- * Поддельный `cmd.exe` для проверки ветки Windows на POSIX: получает
- * `/d /s /c "<строка>"`, разбирает её моделью `emulateCmdExe` (строже
- * настоящего cmd.exe) и запускает разобранную программу с разобранным argv.
- * Каждый разбор дописывается строкой JSON в журнал рядом (`calls()`): путь
- * зашит в скрипт, потому что окружение процесса jest до дочернего не доходит.
- * Строка, которую cmd.exe разрезал бы или раскрыл, — код 9009 % 256 и
- * причина в stderr.
+ * A fake `cmd.exe` for checking the Windows branch on POSIX: it receives
+ * `/d /s /c "<line>"`, parses it with the `emulateCmdExe` model (stricter than
+ * the real cmd.exe) and launches the parsed program with the parsed argv.
+ * Each parse is appended as a JSON line to a log next to it (`calls()`): the path
+ * is baked into the script, because the environment of the jest process does not reach the child.
+ * A line that cmd.exe would cut or expand gives code 9009 % 256 and
+ * the reason in stderr.
  */
 export const writeFakeCmdExe = (
   dir: string,
@@ -29,7 +29,7 @@ let decoded;
 try {
   decoded = emulateCmdExe(process.argv.slice(2));
 } catch (error) {
-  process.stderr.write('поддельный cmd.exe: ' + error.message + '\\n');
+  process.stderr.write('fake cmd.exe: ' + error.message + '\\n');
   process.exit(9009 % 256);
 }
 require('node:fs').appendFileSync(${JSON.stringify(journal)}, JSON.stringify(decoded) + '\\n');

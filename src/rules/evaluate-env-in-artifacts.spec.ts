@@ -5,7 +5,7 @@ import { evaluateEnvInArtifacts } from './evaluate-env-in-artifacts';
 
 const { load } = createRequire(__filename)('js-yaml') as { load: (text: string) => unknown };
 
-/** Урок «прод-гейт в коде, а задать переменную оператору негде»: список — из валидатора. */
+/** The lesson "a production gate in the code, and the operator has nowhere to set the variable": the list comes from the validator. */
 describe('evaluateEnvInArtifacts', () => {
   const project = fixtureProject({
     'src/config/env.schema.ts': [
@@ -35,7 +35,7 @@ describe('evaluateEnvInArtifacts', () => {
   afterAll(() => project.cleanup());
   const validator = { file: 'src/config/env.schema.ts', symbol: 'ENV' };
 
-  it('обязательные — ключи схемы без optional/default; пропуск в артефакте — нарушение по месту', () => {
+  it('required ones are the schema keys without optional/default; a gap in an artifact is a violation per place', () => {
     const result = evaluateEnvInArtifacts(
       { root: project.root },
       {
@@ -52,12 +52,12 @@ describe('evaluateEnvInArtifacts', () => {
     );
     expect(result.required).toEqual(['DATABASE_URL', 'REDIS_URL']);
     expect(result.violations).toEqual([
-      'docker-compose.yml › worker: нет REDIS_URL — обязательна валидатором src/config/env.schema.ts#ENV',
-      'charts/app/templates/deployment.yaml: нет REDIS_URL — обязательна валидатором src/config/env.schema.ts#ENV',
+      'docker-compose.yml › worker: no REDIS_URL — required by the validator src/config/env.schema.ts#ENV',
+      'charts/app/templates/deployment.yaml: no REDIS_URL — required by the validator src/config/env.schema.ts#ENV',
     ]);
   });
 
-  it('массив строк — тоже валидатор; константы нет и сервиса нет — отказ с причиной', () => {
+  it('an array of strings is a validator too; no constant and no service are a refusal with a reason', () => {
     expect(
       evaluateEnvInArtifacts(
         { root: project.root },
@@ -74,8 +74,8 @@ describe('evaluateEnvInArtifacts', () => {
         },
       ).violations,
     ).toEqual([
-      expect.stringMatching(/env\.schema\.ts#NONE: .*константы NONE нет$/),
-      'docker-compose.yml: не прочитан — docker-compose.yml: сервиса ghost нет',
+      expect.stringMatching(/env\.schema\.ts#NONE: .*no constant NONE$/),
+      'docker-compose.yml: not read — docker-compose.yml: no service ghost',
     ]);
   });
 });

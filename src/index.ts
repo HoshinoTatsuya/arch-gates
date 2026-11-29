@@ -30,6 +30,7 @@ export { evaluateAlertRules } from './rules/evaluate-alert-rules';
 export { evaluateConstantRelations } from './rules/evaluate-constant-relations';
 export { evaluateEmptyDirectories } from './rules/evaluate-empty-directories';
 export { evaluateEnvInArtifacts } from './rules/evaluate-env-in-artifacts';
+export { evaluateForbiddenScripts } from './rules/evaluate-forbidden-scripts';
 export { evaluateHandBuiltErrors } from './rules/evaluate-hand-built-errors';
 export { evaluateOneDeclarationPerFile } from './rules/evaluate-one-declaration-per-file';
 export { evaluateOrphanSnapshots } from './rules/evaluate-orphan-snapshots';
@@ -55,6 +56,8 @@ export type { DestructiveMigrationAllowlistEntry } from './types/destructive-mig
 export type { DestructiveMigrationFinding } from './types/destructive-migration-finding.type';
 export type { DestructiveMigrationsOptions } from './types/destructive-migrations-options.type';
 export type { DestructiveMigrationsReport } from './types/destructive-migrations-report.type';
+export type { ForbiddenScriptsOptions } from './types/forbidden-scripts-options.type';
+export type { ForbiddenScriptsReport } from './types/forbidden-scripts-report.type';
 export type { GateResult } from './types/gate-result.type';
 export type { GateRun } from './types/gate-run.type';
 export type { JournaledMigration } from './types/journaled-migration.type';

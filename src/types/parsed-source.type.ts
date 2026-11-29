@@ -1,10 +1,10 @@
 /**
- * Файл, разобранный компилятором пакета (`parseSourceFile`, файлы программы
- * `createProgram`). Свой тип, а не `ts.SourceFile`: в TypeScript 7 главный вход
- * `typescript` типов компилятора не содержит, и декларации пакета не
- * компилировались бы у потребителя. Остальное устройство узла — дело
- * компилятора, которым файл разобран (`typescriptEngine()`); узел другого
- * экземпляра компилятора пакет не судит.
+ * A file parsed by the package's compiler (`parseSourceFile`, the files of a
+ * `createProgram` program). A type of its own, not `ts.SourceFile`: in TypeScript 7 the main entry
+ * `typescript` does not contain the compiler types, and the package declarations would not
+ * compile for a consumer. The rest of the node structure is up to the
+ * compiler that parsed the file (`typescriptEngine()`); the package does not judge a node of another
+ * compiler instance.
  */
 export interface ParsedSource {
   readonly fileName: string;

@@ -6,24 +6,24 @@ import { buildCmdInvocation } from '../process/build-cmd-invocation';
 import type { ArchConfig } from '../types/arch-config.type';
 
 /**
- * Перезапись файла храповика — только по явной команде (`ARCH_UPDATE=1`) и
- * только уже ПОНИЖЕННЫМ значением (`lowerRatchet`).
+ * Rewriting a ratchet file — only on an explicit command (`ARCH_UPDATE=1`) and
+ * only with an already LOWERED value (`lowerRatchet`).
  *
- * Текст — через форматтер репозитория, а не своей раскладкой: `JSON.stringify`
- * пишет массив по элементу на строку, biome и prettier сворачивают короткий
- * массив в одну, и lint краснел на файле, записанном самим гейтом. Форматтер —
- * бинарь ПРОЕКТА (`node_modules/.bin/biome` или `prettier`) с его конфигом:
- * `biome format --stdin-file-path=…`, `prettier --stdin-filepath …`. Форматтер
- * не найден или не отработал — исключение: храповик в форме, которую lint
- * отвергнет, — не запись, а отложенный отказ.
+ * The text goes through the repository's formatter, not through a layout of its own: `JSON.stringify`
+ * writes an array one element per line, biome and prettier fold a short
+ * array into one line, and lint went red on a file written by the gate itself. The formatter is
+ * the PROJECT binary (`node_modules/.bin/biome` or `prettier`) with its config:
+ * `biome format --stdin-file-path=…`, `prettier --stdin-filepath …`. A formatter that is
+ * not found or did not complete is an exception: a ratchet in a shape that lint
+ * will reject is not a write but a deferred refusal.
  *
- * На Windows пакетный менеджер кладёт в `.bin` обёртки `biome.cmd` и
- * `prettier.cmd`: файла без расширения там нет вовсе, и прежний поиск
- * отказывал «форматтер не найден» у любого разработчика на Windows. `.cmd`
- * запускается через cmd.exe строкой, которую собирает `buildCmdInvocation`
- * (не `shell: true`: с массивом аргументов это DEP0190 и склейка без
- * экранирования); `%`, `!`, `^`, `&`, пробелы и кавычки в пути доходят до
- * форматтера буквально, перевод строки — отказ.
+ * On Windows the package manager puts the wrappers `biome.cmd` and
+ * `prettier.cmd` into `.bin`: there is no file without an extension there at all, and the previous search
+ * refused "formatter not found" for any developer on Windows. A `.cmd`
+ * is launched through cmd.exe with a line built by `buildCmdInvocation`
+ * (not `shell: true`: with an array of arguments that is DEP0190 and joining without
+ * escaping); `%`, `!`, `^`, `&`, spaces and quotes in the path reach the
+ * formatter literally, a line break is a refusal.
  */
 export function writeRatchetFile(config: ArchConfig, relativePath: string, value: unknown): void {
   const raw = `${JSON.stringify(value, null, 2)}\n`;
@@ -35,7 +35,7 @@ export function writeRatchetFile(config: ArchConfig, relativePath: string, value
   const windows = process.platform === 'win32';
   const binary = join(config.root, 'node_modules', '.bin', windows ? `${formatter}.cmd` : formatter);
   if (!existsSync(binary)) {
-    throw new Error(`форматтер храповика ${formatter} не найден: ${binary} (или ratchetFormatter: 'none')`);
+    throw new Error(`ratchet formatter ${formatter} not found: ${binary} (or ratchetFormatter: 'none')`);
   }
   const args =
     formatter === 'biome'
@@ -50,11 +50,11 @@ export function writeRatchetFile(config: ArchConfig, relativePath: string, value
     windowsVerbatimArguments: windows,
   });
   if (run.error !== undefined) {
-    throw new Error(`форматтер храповика ${formatter} не запустился: ${run.error.message}`);
+    throw new Error(`ratchet formatter ${formatter} did not start: ${run.error.message}`);
   }
   if (run.status !== 0) {
     throw new Error(
-      `форматтер храповика ${formatter} завершился ${run.status === null ? `сигналом ${String(run.signal)}` : `с кодом ${run.status}`}: ${run.stderr.trim()}`,
+      `ratchet formatter ${formatter} exited ${run.status === null ? `with signal ${String(run.signal)}` : `with code ${run.status}`}: ${run.stderr.trim()}`,
     );
   }
   const formatted = run.stdout;

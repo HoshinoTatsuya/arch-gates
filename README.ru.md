@@ -22,7 +22,7 @@ Kubernetes к подам.
 - **Храповик только вниз.** Исключения — в JSON-allowlist; `ARCH_UPDATE=1` понижает записанные
   числа до факта и никогда не вносит нового нарушителя (это ручная правка, видимая в диффе).
 - **У исключения есть причина.** Устаревшая запись, причина короче порога, заглушка («TODO»,
-  «временно», «legacy»…) и одна фраза у нескольких записей — отказ.
+  «temporary», «legacy»…) и одна фраза у нескольких записей — отказ.
 - **«Не смог разобрать» — отказ, а не пропуск.** Нет каталога исходников, allowlist или
   tsconfig, не разобран скрипт оболочки или оператор SQL — нарушение.
 - **Корень проекта — явный.** Вычисленный изнутри `node_modules` путь указал бы в пакет.
@@ -128,8 +128,9 @@ rules.nodeVersionFloor(ARCH, {
 | `blockingMigrations` | DDL под долгой блокировкой (`CREATE INDEX` без `CONCURRENTLY`, волатильный `DEFAULT`, `GENERATED … STORED`, FK/CHECK без `NOT VALID`, `SET NOT NULL`, смена типа, `VACUUM FULL`… — `BLOCKING_MIGRATION_OPERATIONS`) — только с записью и причиной | как выше, без `minFindings` | то же |
 | `sessionSettingsUnderPooler` | в рабочем TypeScript и `.sql` под исходниками нет состояния, переживающего транзакцию: `SET`/`RESET` без `LOCAL`, `set_config` без доказанного `is_local = true`, временные объекты без `ON COMMIT DROP`, курсоры `WITH HOLD`, `PREPARE`, `LISTEN`, сессионные advisory-локи, `DISCARD`… | как у `oneDeclarationPerFile` | `{файл: {count, reason}}` |
 | `orphanSnapshots` | у каждого `__snapshots__/*.snap` есть спека рядом | **`minSnapshots`** | — |
+| `noForbiddenScripts` | ни одного символа запрещённых письменностей Unicode (`scripts`, `['Cyrillic']`) в текстовых файлах репозитория (git: в индексе и неотслеживаемые неигнорируемые) вне `allowFiles` и `excludeDirs`; одно нарушение на строку `путь:строка:колонка`; двоичные файлы пропускаются и считаются отдельно; вне рабочего дерева git, с пустой или неизвестной письменностью, с допуском несуществующего файла — отказ | **`scripts`**, **`minFiles`**, `allowFiles` (точные пути, например `['README.ru.md']`) | `allowFiles` — объявленные переводы, без причины |
 | `constantRelations` | `greater > lesser` и, с `maxRatio`, `greater ≤ lesser × maxRatio`; значения читаются из исходников | **`relations`**: `[{name, greater: {file, name}, lesser: {file, name}, maxRatio?}]` | — |
-| `alertRules` | каждая метрика кода покрыта правилом алертинга или записана «только наблюдение»; `promtool check rules` проходит (нет promtool — красное «не проверено») | **`rulesFiles`**, **`loadYaml`**, **`minMetrics`**, **`minRules`**, `promtool` (argv), `observeOnly` `{метрика: причина}`, `include`, `minReasonLength` (30) | `observeOnly` |
+| `alertRules` | каждая метрика кода покрыта правилом алертинга или записана «только наблюдение»; `promtool check rules` проходит (нет promtool — красное «NOT checked») | **`rulesFiles`**, **`loadYaml`**, **`minMetrics`**, **`minRules`**, `promtool` (argv), `observeOnly` `{метрика: причина}`, `include`, `minReasonLength` (30) | `observeOnly` |
 | `envInArtifacts` | каждая обязательная переменная валидатора (читается из исходника: `{file, symbol}`) есть в каждом артефакте поставки (`.env.example`, сервис compose…) | **`validator`**, **`artifacts`**, **`loadYaml`** | — |
 | `podRequirements` | `seccomp`, `runAsNonRoot`, `noPrivilegeEscalation`, `dropAll`, `resources` у каждого пода отрендеренных манифестов, включая хуки, Job, CronJob, init-контейнеры и сайдкары | **`manifests`**, **`loadYaml`**, **`minPods`**, `require` (все пять) | — |
 
@@ -142,9 +143,9 @@ rules.nodeVersionFloor(ARCH, {
 - Причину везде судит одна функция: короче `minReasonLength` после снятия слов-заглушек и имени
   самой записи или одна и та же (без учёта регистра, пробелов, пунктуации и имени записи) у
   нескольких записей — необъяснённая. Набор заглушек закрытый: `TODO`, `FIXME`, `TBD`, `WIP`,
-  `XXX`, `legacy` и русские обороты («временно», «потом», «при следующей правке файла»…);
-  английские «temporary», «later» **не** узнаются — ловятся только совпадением у нескольких
-  записей. Честная общая причина помечается явной группой `[группа <имя>] …` у каждой записи;
+  `XXX`, `legacy` и английские обороты («temporary», «later», «on the next edit of the file»…);
+  обороты на других языках **не** узнаются — ловятся только совпадением у нескольких
+  записей. Честная общая причина помечается явной группой `[group <имя>] …` у каждой записи;
   метка снимает только вердикт «та же причина».
 - Отсутствующий или битый allowlist роняет весь блок с путём файла.
 
@@ -217,7 +218,7 @@ allowlist (`unclassified` она не покрывает), а случаем в 
 | `evaluateTypeCheckSuppressions(config, tsconfigs, exclude?, {allowUnchecked?, minReasonLength?})` | нарушения, непокрытые исходники, выборка по tsconfig |
 | `evaluateTestsRunInGroups(config, options)` | `GateResult`, `grouped` и `jestCli` (`'project'` — ключи из jest-cli проекта, `'snapshot'` — встроенная таблица jest 30.5) |
 | `readNodeVersionFloor(config, options)` | `NodeVersionFloorReport`: закрепления по видам и `violations` по видам |
-| `evaluateEmptyDirectories`, `evaluateOrphanSnapshots`, `evaluateConstantRelations`, `evaluateAlertRules`, `evaluateEnvInArtifacts`, `evaluatePodRequirements` | отчёты за одноимёнными фабриками |
+| `evaluateEmptyDirectories`, `evaluateOrphanSnapshots`, `evaluateForbiddenScripts`, `evaluateConstantRelations`, `evaluateAlertRules`, `evaluateEnvInArtifacts`, `evaluatePodRequirements` | отчёты за одноимёнными фабриками |
 | `evaluateDestructiveMigrations`, `evaluateBlockingMigrations`, `readJournaledMigrations` | гейты миграций (выше) |
 | `listSourceFiles`, `listSqlSourceFiles`, `listRepositoryFiles`, `listDockerContextFiles`, `isInsideGitWorkTree`, `isSpecFile`, `isProductionFile` | выборки правил (`.ts`, `.tsx`, `.mts`, `.cts` без файлов объявлений; контекст docker по `.dockerignore` с семантикой moby) |
 | `findWallClockIntervals(parsedSource)` | показания часов одного разобранного файла |
@@ -281,7 +282,7 @@ writeFileSync('arch-gates.sarif', JSON.stringify(toSarif(touched), null, 2));
 - Замер ниже: правила по AST линейны (25 000 файлов — меньше секунды); `handBuiltErrorsOffWire`
   строит программу с проверкой типов и стоит ~0.9 ГБ и 3–4 с на сервисе NestJS из 1.8 тыс. файлов —
   держите его отдельной спекой.
-- **Тексты нарушений и названия тестов — на русском.** Каждое нарушение начинается с пути и строки,
+- **Тексты нарушений и названия тестов — на английском.** Каждое нарушение начинается с пути и строки,
   так что разбирается машиной (`violationLocation`).
 
 ## Поведение при отказе

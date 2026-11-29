@@ -1,12 +1,12 @@
 /**
- * `*.spec.ts`, `*.db-spec.ts`, `*.e2e-spec.ts`, `*.test.ts` и составные
- * `*.redis.spec.ts` — с любым расширением исходника TypeScript (`.ts`, `.tsx`,
- * `.mts`, `.cts`): `Button.spec.tsx` до 0.5.0 считался рабочим кодом.
+ * `*.spec.ts`, `*.db-spec.ts`, `*.e2e-spec.ts`, `*.test.ts` and compound
+ * `*.redis.spec.ts` — with any TypeScript source extension (`.ts`, `.tsx`,
+ * `.mts`, `.cts`): before 0.5.0 `Button.spec.tsx` counted as production code.
  */
 const SPEC_SUFFIX = /\.(?:spec|db-spec|e2e-spec|test)\.(?:ts|tsx|mts|cts)$/;
 
-/** Рабочий код: не спека. */
+/** Production code: not a spec. */
 export const isProductionFile = (file: string): boolean => !SPEC_SUFFIX.test(file);
 
-/** Спека любого вида. */
+/** A spec of any kind. */
 export const isSpecFile = (file: string): boolean => SPEC_SUFFIX.test(file);

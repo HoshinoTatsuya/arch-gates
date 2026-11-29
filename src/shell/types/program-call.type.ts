@@ -1,15 +1,15 @@
 import type { ShellWord } from './shell-word.type';
 
 /**
- * Вызов искомой программы в скрипте — после присваиваний, обёрток (`env`,
- * `npx`, `pnpm exec`, `node <путь>`, `time`…) и вложенных скриптов (`sh -c`,
+ * A call of a sought program in a script — after assignments, wrappers (`env`,
+ * `npx`, `pnpm exec`, `node <path>`, `time`…) and nested scripts (`sh -c`,
  * `eval`, `$(…)`).
- *  - `env` — переменные окружения процесса: присваивания перед командой и в
- *    обёртках (`env A=1`, `cross-env A=1`) плюс `export A=1` раньше в скрипте;
- *  - `args` — слова после имени программы;
- *  - `via` — цепочка обёрток и вложений (`['sh -c', 'npx']`);
- *  - `appendedArgs` — обёртка добавляет аргументы при исполнении (`xargs`):
- *    полный список аргументов из текста не известен.
+ *  - `env` are the process environment variables: assignments before the command and in
+ *    wrappers (`env A=1`, `cross-env A=1`) plus `export A=1` earlier in the script;
+ *  - `args` are the words after the program name;
+ *  - `via` is the chain of wrappers and nestings (`['sh -c', 'npx']`);
+ *  - `appendedArgs`: the wrapper adds arguments at execution (`xargs`):
+ *    the full argument list is not known from the text.
  */
 export interface ProgramCall {
   readonly program: string;

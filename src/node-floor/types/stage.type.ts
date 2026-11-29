@@ -1,6 +1,6 @@
 import type { Instruction } from './instruction.type';
 
-/** Стадия Dockerfile. */
+/** A Dockerfile stage. */
 export type Stage = {
   name: string | null;
   image: string;

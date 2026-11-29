@@ -1,31 +1,31 @@
 import { PLACEHOLDER_REASON_PHRASES } from './placeholder-reason-phrases.constant';
 
 /**
- * Суд над причинами одного allowlist: `ключ → вердикт` для каждой
- * необъяснённой записи (запись, которой в ответе нет, объяснена).
- *  - не строка или короче `minReasonLength` (без метки группы) — вердикт сам
- *    ключ, как прежде;
- *  - без слов-заглушек (`PLACEHOLDER_REASON_PHRASES`) и имени самой записи
- *    в причине остаётся меньше порога — «заглушка»;
- *  - та же причина (регистр, пробелы, пунктуация, ё/е и имя записи не
- *    различаются) у нескольких записей — необъяснённая КАЖДАЯ, с перечнем:
- *    одна фраза на много записей не отличает заглушку от причины, а порог
- *    длины её пропускает. Честная общая причина — явной группой:
- *    `[группа <имя>] <причина>`; метка снимает только совпадение, порог и
- *    заглушки судят текст после неё.
- * `exempt` — причины вне суда (заглушка формата из замороженной базы).
+ * The judgement of the reasons of one allowlist: `key → verdict` for each
+ * unexplained entry (an entry absent from the answer is explained).
+ *  - not a string or shorter than `minReasonLength` (without the group label) — the verdict is the
+ *    key itself, as before;
+ *  - without placeholder words (`PLACEHOLDER_REASON_PHRASES`) and the entry's own name
+ *    less than the threshold is left in the reason — "placeholder";
+ *  - the same reason (case, spaces, punctuation, Cyrillic io/ie and the entry name are not
+ *    distinguished) on several entries — EACH one is unexplained, with a list:
+ *    one phrase for many entries does not tell a placeholder from a reason, and the length
+ *    threshold lets it through. An honest shared reason is an explicit group:
+ *    `[group <name>] <reason>`; the label lifts only the match, the threshold and the
+ *    placeholders judge the text after it.
+ * `exempt` are reasons outside the judgement (a placeholder of the format from the frozen baseline).
  */
 export function judgeReasons(
   entries: readonly (readonly [string, unknown])[],
   minReasonLength: number,
   exempt: (reason: string) => boolean = () => false,
 ): ReadonlyMap<string, string> {
-  // Граница слова для любой письменности: `\b` в JS знает только латиницу.
+  // A word boundary for any script: `\b` in JS knows only Latin.
   const word = (source: string): RegExp =>
     new RegExp(`(?<![\\p{L}\\p{N}_])(?:${source})(?![\\p{L}\\p{N}_])`, 'giu');
   const placeholders = PLACEHOLDER_REASON_PHRASES.map(word);
-  const groupMark = /^\s*\[группа\s+[^\]\s][^\]]*\]\s*/iu;
-  // Имя самой записи в её причине ничего не объясняет: путь и последний сегмент.
+  const groupMark = /^\s*\[group\s+[^\]\s][^\]]*\]\s*/iu;
+  // The entry's own name in its reason explains nothing: the path and the last segment.
   const withoutOwnName = (key: string, text: string): string =>
     [
       key,
@@ -65,17 +65,18 @@ export function judgeReasons(
     const left = stripped.replace(/\s+/g, ' ').trim().length;
     if (stripped !== body && left < minReasonLength) {
       const words =
-        found.length === 0 ? '' : `слов-заглушек (${found.map((match) => `«${match}»`).join(', ')}) и `;
+        found.length === 0 ? '' : `placeholder words (${found.map((match) => `"${match}"`).join(', ')}) and `;
       verdicts.set(
         key,
-        `${key}: причина — заглушка: без ${words}имени записи в ней ${left} знаков, нужно ${minReasonLength}`,
+        `${key}: reason is a placeholder: without ${words}the entry name it has ${left} characters, ${minReasonLength} needed`,
       );
       continue;
     }
     if (mark === null) {
       const normalized = withoutOwnName(key, reason)
         .toLowerCase()
-        .replaceAll('ё', 'е')
+        // Reasons may be written in Russian: Cyrillic small io (U+0451) counts as Cyrillic small ie (U+0435).
+        .replaceAll('\u0451', '\u0435')
         .replace(/[^\p{L}\p{N}]+/gu, ' ')
         .trim();
       sameText.set(normalized, [...(sameText.get(normalized) ?? []), key]);
@@ -88,7 +89,7 @@ export function judgeReasons(
     for (const key of keys) {
       verdicts.set(
         key,
-        `${key}: та же причина у ${keys.length} записей (${keys.join(', ')}) — общая фраза не объясняет ни одну; общую причину назовите группой «[группа <имя>] …»`,
+        `${key}: the same reason on ${keys.length} entries (${keys.join(', ')}) — a shared phrase explains none of them; name a shared reason with a group "[group <name>] …"`,
       );
     }
   }

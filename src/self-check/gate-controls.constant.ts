@@ -1,12 +1,12 @@
 import { deepFreeze } from '../deep-freeze';
 
 /**
- * Контрольные проекты правил: `red` — запрещённое (правило ОБЯЗАНО найти
- * нарушение), `green` — разрешённая соседняя форма той же грамматики (правило
- * обязано промолчать). Фабрика правила гоняет обе фикстуры через ту же
- * функцию оценки, что и дерево проекта (`checkGateControl`): гейт, который ни
- * разу не видели красным, — не гейт, и держать это дисциплиной автора нельзя.
- * Файл — путь от корня фикстуры, `null` — пустой каталог.
+ * Control projects of the rules: `red` is the forbidden case (the rule MUST find a
+ * violation), `green` is the allowed neighbouring form of the same grammar (the rule
+ * must stay silent). The rule factory runs both fixtures through the same
+ * evaluation function as the project tree (`checkGateControl`): a gate that was never
+ * seen red is not a gate, and keeping this by the author's discipline is not possible.
+ * A file is a path from the fixture root, `null` is an empty directory.
  */
 export const GATE_CONTROLS: Readonly<
   Record<
@@ -43,7 +43,7 @@ export const GATE_CONTROLS: Readonly<
   typeCheckNotSuppressed: {
     red: {
       'tsconfig.json': JSON.stringify({ include: ['src'], exclude: ['src/legacy'] }),
-      // Директива собрана из частей: целиком она была бы находкой гейта в самом пакете.
+      // The directive is assembled from parts: as a whole it would be a finding of the gate in the package itself.
       'src/a.ts': `${['// @ts', 'ignore'].join('-')}\nexport const a: number = 1;\n`,
       'src/legacy/b.ts': 'export {};\n',
     },
@@ -69,6 +69,19 @@ export const GATE_CONTROLS: Readonly<
   orphanSnapshots: {
     red: { 'src/__snapshots__/gone.spec.ts.snap': 'exports[`x 1`] = `1`;\n' },
     green: { 'src/__snapshots__/kept.spec.ts.snap': 'exports[`x 1`] = `1`;\n', 'src/kept.spec.ts': '' },
+  },
+  noForbiddenScripts: {
+    // The Cyrillic text (U+043F U+0440 U+0438 U+0432 U+0435 U+0442, "privet") is built from code
+    // points: as a literal it would be a finding of the gate in the package itself. The judge
+    // forbids Cyrillic and allows README.ru.md; the fixture is made its own git work tree.
+    red: {
+      'README.ru.md': `# ${String.fromCodePoint(0x43f, 0x440, 0x438, 0x432, 0x435, 0x442)}\n`,
+      'src/a.ts': `export const greeting = '${String.fromCodePoint(0x43f, 0x440, 0x438, 0x432, 0x435, 0x442)}';\n`,
+    },
+    green: {
+      'README.ru.md': `# ${String.fromCodePoint(0x43f, 0x440, 0x438, 0x432, 0x435, 0x442)}\n`,
+      'src/a.ts': "export const greeting = 'hello';\n",
+    },
   },
   podRequirements: {
     red: {

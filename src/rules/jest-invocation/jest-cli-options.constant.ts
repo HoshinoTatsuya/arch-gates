@@ -2,13 +2,13 @@ import { deepFreeze } from '../../deep-freeze';
 import type { JestCliOption } from '../../types/jest-cli-option.type';
 
 /**
- * Ключи командной строки jest 30.5 (latest на 17.11.2026; 30.5 добавил
- * `collectTests` и `workerGracefulExitTimeout`) — снимок `require('jest-cli').yargsOptions`
- * (тип и короткое имя). Нужен, когда jest проекта не находится или его
- * таблица не читается (`readJestCliOptions`); иначе правило берёт таблицу
- * САМОГО jest проекта — у jest 29 свои ключи (`--testPathPattern`). Снимок
- * сверяется со стоящим jest-cli спекой (devDependency jest держится на latest):
- * разойдётся при обновлении jest — спека красная. Ключи с выбором значения (`coverageProvider`) — `string`.
+ * The jest 30.5 command-line flags (latest on 17.11.2026; 30.5 added
+ * `collectTests` and `workerGracefulExitTimeout`) — a snapshot of `require('jest-cli').yargsOptions`
+ * (the type and the short name). Needed when the project's jest is not found or its
+ * table cannot be read (`readJestCliOptions`); otherwise the rule takes the table of the
+ * project's OWN jest — jest 29 has its own flags (`--testPathPattern`). The snapshot
+ * is compared with the installed jest-cli by a spec (the jest devDependency is kept at latest):
+ * it drifts on a jest update — the spec goes red. Flags with a choice of value (`coverageProvider`) are `string`.
  */
 export const JEST_CLI_OPTIONS: Readonly<Record<string, JestCliOption>> = {
   all: { type: 'boolean' },

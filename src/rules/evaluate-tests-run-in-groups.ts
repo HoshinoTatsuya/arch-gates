@@ -19,38 +19,38 @@ import { readJestCliOptions } from './jest-invocation/read-jest-cli-options';
 import { workersOf } from './jest-invocation/workers-of';
 
 /**
- * Тесты только группами: каждый вызов jest в `scripts` каждого указанного
- * package.json и в каждом файле хуков идёт через `jest-groups`, либо это
- * точечный прогон, у которого воркеров не больше предела (флагом или, без
- * флага, ограниченной конфигурацией). Конфигурация jest проекта
- * задаёт `maxWorkers` не выше предела: без него jest берёт число ядер и любой
- * запуск мимо скриптов кладёт машину.
+ * Tests only in groups: every jest call in the `scripts` of each given
+ * package.json and in each hook file goes through `jest-groups`, or it is a
+ * targeted run whose workers do not exceed the limit (by a flag or, without a
+ * flag, by a limited configuration). The project's jest configuration
+ * sets `maxWorkers` not above the limit: without it jest takes the number of cores and any
+ * run bypassing the scripts brings the machine down.
  *
- * Вызов ищется по ДЕРЕВУ разбора скрипта (`findProgramCalls`): jest и
- * jest-groups — только в позиции программы (после присваиваний, `env`, `npx`,
- * `pnpm exec`, `node <путь к jest>`…), в подоболочках, `$(…)`, `sh -c '…'`.
- * Скрипт, который не разобран, и команда, чья программа — подстановка (`$J`),
- * — нарушение «не разобрано», а не «jest нет».
+ * A call is looked for over the script's parse TREE (`findProgramCalls`): jest and
+ * jest-groups only in program position (after assignments, `env`, `npx`,
+ * `pnpm exec`, `node <path to jest>`…), in subshells, `$(…)`, `sh -c '…'`.
+ * A script that is not parsed and a command whose program is a substitution (`$J`)
+ * are a "not parsed" violation, not "no jest".
  *
- * Аргументы jest читаются таблицей ключей jest ПРОЕКТА (`readJestCliOptions`):
- * kebab-case, `-w16`, `--bail 1` (позиционное `1`), неизвестный ключ — «не
- * разобрано». Прогон точечный, только если шаблон выборки сужает его по
- * ЗНАЧЕНИЮ (`patternNarrows`): `""`, `$F`, `.`, `1`, шаблон, которому отвечает
- * каждый тест, — полный набор; `-t` выборку не сужает.
+ * The jest arguments are read with the flag table of the PROJECT's jest (`readJestCliOptions`):
+ * kebab-case, `-w16`, `--bail 1` (the positional `1`), an unknown flag is "not
+ * parsed". A run is targeted only if the selection pattern narrows it by
+ * VALUE (`patternNarrows`): `""`, `$F`, `.`, `1`, a pattern that every test
+ * matches are the full suite; `-t` does not narrow the selection.
  */
 export function evaluateTestsRunInGroups(
   config: ArchConfig,
   options: {
-    /** Файлы хуков и локальных CI-скриптов от корня (`check.sh`, `.husky/pre-commit`). Отсутствующий — нарушение. */
+    /** Hook files and local CI scripts from the root (`check.sh`, `.husky/pre-commit`). A missing one is a violation. */
     readonly hooks: readonly string[];
-    /** package.json, чьи scripts судятся. По умолчанию — корневой. */
+    /** The package.json files whose scripts are judged. The root one by default. */
     readonly manifests?: readonly string[];
     readonly maxWorkers?: number;
-    /** Предел тестов в группе для `JEST_GROUP_MAX_TESTS` (по умолчанию 300 — предел раннера). */
+    /** The limit of tests in a group for `JEST_GROUP_MAX_TESTS` (300 by default — the runner's limit). */
     readonly maxGroupTests?: number;
     /**
-     * Прямой полный прогон, допущенный по месту (`package.json › scripts.test:cov`)
-     * с причиной: покрытие между группами не сливается. Предел воркеров остаётся.
+     * A direct full run allowed per place (`package.json › scripts.test:cov`)
+     * with a reason: coverage is not merged between groups. The worker limit stays.
      */
     readonly allowFullRun?: Readonly<Record<string, string>>;
   },
@@ -70,9 +70,9 @@ export function evaluateTestsRunInGroups(
   let grouped = 0;
 
   /**
-   * JSON проекта (package.json, jest.config.json). Не разобран — нарушение
-   * «не разобран» (один раз на файл), а не исключение, роняющее гейт целиком,
-   * и не пустой объект, который сошёл бы за «потолка нет» или «скриптов нет».
+   * The project's JSON (package.json, jest.config.json). Not parsed is a "not parsed"
+   * violation (once per file), not an exception that brings down the whole gate,
+   * and not an empty object that would pass for "no ceiling" or "no scripts".
    */
   const unparsed = new Set<string>();
   const parseJsonOf = (file: string, text: string): { readonly ok: boolean; readonly value: unknown } => {
@@ -82,7 +82,7 @@ export function evaluateTestsRunInGroups(
       if (!unparsed.has(file)) {
         unparsed.add(file);
         violations.push(
-          `${file}: JSON не разобран — ${error instanceof Error ? error.message : String(error)}`,
+          `${file}: JSON not parsed — ${error instanceof Error ? error.message : String(error)}`,
         );
       }
       return { ok: false, value: undefined };
@@ -92,13 +92,13 @@ export function evaluateTestsRunInGroups(
     typeof value === 'object' && value !== null && field in value
       ? (value as Record<string, unknown>)[field]
       : undefined;
-  /** Потолок — целое число не выше предела; строка `"2"` (JSON) тоже, `""`, `"50%"`, `null` — нет. */
+  /** A ceiling is an integer not above the limit; the string `"2"` (JSON) too, `""`, `"50%"`, `null` are not. */
   const isCap = (configured: unknown): boolean =>
     (typeof configured === 'number' || typeof configured === 'string') &&
     /^\d+$/.test(String(configured).trim()) &&
     Number(configured) <= maxWorkers;
 
-  /** Потолок воркеров в файле конфигурации jest (JSON — полем, JS/TS — по AST). */
+  /** The worker ceiling in a jest configuration file (JSON by the field, JS/TS by AST). */
   const capOfFile = (file: string): { configured: unknown; capped: boolean } => {
     const text = readFileSync(join(config.root, file), 'utf8');
     const configured = file.endsWith('.json')
@@ -107,7 +107,7 @@ export function evaluateTestsRunInGroups(
     return { configured, capped: isCap(configured) };
   };
 
-  /** Конфигурация jest рядом с package.json: где она и задан ли потолок воркеров не выше предела. */
+  /** The jest configuration next to package.json: where it is and whether a worker ceiling not above the limit is set. */
   const jestConfigOf = (
     manifest: string,
   ): { where: string; configured: unknown; present: boolean; capped: boolean } => {
@@ -134,10 +134,10 @@ export function evaluateTestsRunInGroups(
   };
 
   /**
-   * Вызов с `--config <файл>` берёт потолок из НАЗВАННОЙ конфигурации, а не из
-   * корневой: `jest --config test/jest-db.json` без флага воркеров кладёт машину,
-   * если в этом файле потолка нет, при любом корневом. Путь — от каталога, где
-   * команда запускается. Нет файла — нарушение: «не нашёл» — не «ограничено».
+   * A call with `--config <file>` takes the ceiling from the NAMED configuration, not from the
+   * root one: `jest --config test/jest-db.json` without a worker flag brings the machine down
+   * if this file has no ceiling, whatever the root one says. The path is from the directory where
+   * the command runs. No file is a violation: "did not find" is not "limited".
    */
   const cappedFor = (
     where: string,
@@ -149,25 +149,25 @@ export function evaluateTestsRunInGroups(
       return fallback;
     }
     if (named === null) {
-      violations.push(`${where}: --config задан подстановкой — потолок воркеров не определён`);
+      violations.push(`${where}: --config is set by a substitution — the worker ceiling is not determined`);
       return false;
     }
     if (named.trim().startsWith('{')) {
-      // Встроенная конфигурация, которая не разбирается, — нарушение по месту
-      // вызова: jest её тоже не примет, но гейт отвечает за себя.
+      // An inline configuration that does not parse is a violation at the place of the
+      // call: jest will not accept it either, but the gate answers for itself.
       const inline = parseJsonOf(`${where} › --config`, named);
       return inline.ok && isCap(fieldOf(inline.value, 'maxWorkers'));
     }
-    // `join` сводит `./test/x.json` к `test/x.json` сам.
+    // `join` reduces `./test/x.json` to `test/x.json` by itself.
     const file = join(cwd, named);
     if (!existsSync(join(config.root, file))) {
-      violations.push(`${where}: конфигурации jest ${named} нет`);
+      violations.push(`${where}: no jest configuration ${named}`);
       return false;
     }
     return capOfFile(file).capped;
   };
 
-  /** `jest-groups`: потолки раннера в окружении и воркеры jest после `--`. */
+  /** `jest-groups`: the runner ceilings in the environment and the jest workers after `--`. */
   const judgeGroups = (where: string, call: ProgramCall): void => {
     for (const [name, limit] of Object.entries(JEST_INVOCATION.groupEnv)) {
       const word = call.env[name];
@@ -177,7 +177,7 @@ export function evaluateTestsRunInGroups(
       const value = staticWordText(word);
       const ceiling = limit === 'workers' ? maxWorkers : maxGroupTests;
       if (value === null || !/^\d+$/.test(value) || Number(value) > ceiling) {
-        violations.push(`${where}: ${name}=${word.raw} перед jest-groups — не целое число ≤${ceiling}`);
+        violations.push(`${where}: ${name}=${word.raw} before jest-groups is not an integer ≤${ceiling}`);
       }
     }
     const separator = call.args.findIndex((word) => staticWordText(word) === '--');
@@ -188,7 +188,7 @@ export function evaluateTestsRunInGroups(
     }
     const workers = workersOf(parseJestArgs(inner.slice(jestAt + 1), jestCli.options));
     if (workers !== null && (Number.isNaN(workers) || workers > maxWorkers)) {
-      violations.push(`${where}: jest-groups -- jest с воркерами выше ${maxWorkers}`);
+      violations.push(`${where}: jest-groups -- jest with workers above ${maxWorkers}`);
     }
   };
 
@@ -202,8 +202,8 @@ export function evaluateTestsRunInGroups(
     }
     found += 1;
     violations.push(...parsed.problems.map((problem) => `${where}: ${problem}`));
-    // Аргументы, которые обёртка допишет при исполнении (`xargs jest`), из
-    // текста не видны: выборку они не сужают.
+    // Arguments that a wrapper appends at execution (`xargs jest`) are not visible from the
+    // text: they do not narrow the selection.
     const patterns = [
       ...parsed.positional,
       ...JEST_INVOCATION.pathPatternOptions.flatMap((name) => parsed.values[name] ?? []),
@@ -212,7 +212,7 @@ export function evaluateTestsRunInGroups(
     for (const pattern of patterns) {
       const verdict = patternNarrows(pattern, testFilesOf);
       if (verdict === 'invalid') {
-        violations.push(`${where}: шаблон выборки jest «${pattern ?? ''}» — не регулярное выражение`);
+        violations.push(`${where}: jest selection pattern "${pattern ?? ''}" is not a regular expression`);
       }
       narrowed ||= verdict === true;
     }
@@ -221,14 +221,14 @@ export function evaluateTestsRunInGroups(
       usedAllowances.add(where);
     }
     if (!allowed && !narrowed) {
-      violations.push(`${where}: полный набор jest мимо jest-groups`);
+      violations.push(`${where}: a full jest suite bypassing jest-groups`);
     }
-    // Без флага jest берёт maxWorkers из конфигурации: если она ограничена (это
-    // проверяется отдельно), флаг не обязателен. Флаг выше предела — нарушение всегда.
+    // Without a flag jest takes maxWorkers from the configuration: if it is limited (this
+    // is checked separately), the flag is not required. A flag above the limit is always a violation.
     const capped = cappedFor(where, cwd, configArgOf(parsed), configCapped);
     const workers = workersOf(parsed);
     if ((workers === null && !capped) || Number.isNaN(workers) || (workers ?? 0) > maxWorkers) {
-      violations.push(`${where}: jest без --maxWorkers≤${maxWorkers}`);
+      violations.push(`${where}: jest without --maxWorkers≤${maxWorkers}`);
     }
   };
 
@@ -241,12 +241,12 @@ export function evaluateTestsRunInGroups(
   ): void => {
     const calls = findProgramCalls(text, ['jest', 'jest-groups']);
     if (!calls.ok) {
-      violations.push(`${where}: скрипт не разобран — ${calls.reason}`);
+      violations.push(`${where}: script not parsed — ${calls.reason}`);
       return;
     }
     for (const unresolved of calls.unresolved) {
       violations.push(
-        `${where}${hook ? `:${unresolved.line}` : ''}: команда не разобрана — ${unresolved.reason} («${unresolved.text}»)`,
+        `${where}${hook ? `:${unresolved.line}` : ''}: command not parsed — ${unresolved.reason} ("${unresolved.text}")`,
       );
     }
     for (const call of calls.calls) {
@@ -263,7 +263,7 @@ export function evaluateTestsRunInGroups(
   for (const manifest of options.manifests ?? ['package.json']) {
     const path = join(config.root, manifest);
     if (!existsSync(path)) {
-      violations.push(`${manifest}: файла нет`);
+      violations.push(`${manifest}: no file`);
       continue;
     }
     const manifestJson = parseJsonOf(manifest, readFileSync(path, 'utf8'));
@@ -276,14 +276,14 @@ export function evaluateTestsRunInGroups(
       typeof scripts === 'object' && scripts !== null ? scripts : {},
     )) {
       if (typeof script !== 'string') {
-        violations.push(`${manifest} › scripts.${name}: не строка`);
+        violations.push(`${manifest} › scripts.${name}: not a string`);
         continue;
       }
       judgeText(`${manifest} › scripts.${name}`, script, dirOf(manifest), jestConfig.capped, false);
     }
     if (jestConfig.present && !jestConfig.capped) {
       violations.push(
-        `${jestConfig.where}: maxWorkers не задан числом ≤${maxWorkers} (${String(jestConfig.configured ?? 'нет')})`,
+        `${jestConfig.where}: maxWorkers is not set to a number ≤${maxWorkers} (${String(jestConfig.configured ?? 'none')})`,
       );
     }
   }
@@ -291,10 +291,10 @@ export function evaluateTestsRunInGroups(
   for (const hook of options.hooks) {
     const path = join(config.root, hook);
     if (!existsSync(path)) {
-      violations.push(`${hook}: файла нет`);
+      violations.push(`${hook}: no file`);
       continue;
     }
-    // Хук зовёт jest из корня: действует корневая конфигурация.
+    // A hook calls jest from the root: the root configuration applies.
     judgeText(hook, readFileSync(path, 'utf8'), '', jestConfigOf('package.json').capped, true);
   }
 
@@ -304,7 +304,7 @@ export function evaluateTestsRunInGroups(
     jestCli: jestCli.source,
     violations,
     stale: Object.keys(allowFullRun).filter((where) => !usedAllowances.has(where)),
-    // Причина не строкой (опечатка в JSON) — необъяснённая, а не TypeError.
+    // A reason that is not a string (a JSON typo) is unexplained, not a TypeError.
     unexplained: orderedVerdicts(allowFullRun, 30),
   };
 }

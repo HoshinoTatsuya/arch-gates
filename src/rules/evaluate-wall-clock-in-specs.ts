@@ -8,9 +8,9 @@ import type { ReasonedAllowlist } from '../types/reasoned-allowlist.type';
 import { isSpecFile } from './is-production-file';
 
 /**
- * Спеки не меряют длительность реальными часами: замер длительности на
- * занятой машине — флак, и красный цвет такой проверки ничего не сообщает.
- * Что считается замером — `findWallClockIntervals`.
+ * Specs do not measure duration with the real clock: a duration measurement on
+ * a busy machine is a flake, and the red colour of such a check tells nothing.
+ * What counts as a measurement is `findWallClockIntervals`.
  */
 export function evaluateWallClockInSpecs(
   config: ArchConfig,

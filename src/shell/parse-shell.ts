@@ -6,30 +6,30 @@ import type { ShellWord } from './types/shell-word.type';
 import type { ShellWordPart } from './types/shell-word-part.type';
 
 /**
- * Разбор скрипта оболочки в дерево команд — подмножество POSIX sh и bash,
- * которое встречается в `scripts` package.json, хуках git и шагах CI:
- *  - кавычки `'…'`, `"…"`, `$'…'`, `$"…"`; обратная косая — как у shell
- *    (вне кавычек экранирует любой знак, в двойных — только `"`, `\`, `$`,
- *    `` ` ``, перевод строки); `\` + перевод строки склеивает строки;
- *  - подстановки `$X`, `${…}` (с вложенными), `$(…)`, обратные кавычки,
- *    `$((…))`, `<(…)`/`>(…)` — вложенные скрипты разбираются рекурсивно;
- *  - списки и конвейеры `;`, `&`, `&&`, `||`, `|`, `|&`, перевод строки;
- *  - перенаправления `[n]>`, `>>`, `>|`, `<`, `<>`, `>&`, `<&`, `&>`, `&>>`,
- *    `<<<`, here-документы `<<`/`<<-` с телом (подстановки в теле — только
- *    при разделителе без кавычек);
- *  - составные команды: `( … )`, `{ …; }`, `if/elif/else`, `while`, `until`,
- *    `for`/`select` (и `for ((…))`), `case` (`;;`, `;&`, `;;&`), функции
- *    (`f() …`, `function f …`), `(( … ))`, `[[ … ]]`, `!`; массивы `a=(…)`;
- *  - комментарий — `#` в начале слова.
+ * Parsing of a shell script into a command tree — the subset of POSIX sh and bash
+ * that occurs in package.json `scripts`, git hooks and CI steps:
+ *  - quotes `'…'`, `"…"`, `$'…'`, `$"…"`; a backslash works as in the shell
+ *    (outside quotes it escapes any character, inside double quotes only `"`, `\`, `$`,
+ *    `` ` ``, a line break); `\` + a line break joins lines;
+ *  - substitutions `$X`, `${…}` (with nested ones), `$(…)`, backquotes,
+ *    `$((…))`, `<(…)`/`>(…)` — nested scripts are parsed recursively;
+ *  - lists and pipelines `;`, `&`, `&&`, `||`, `|`, `|&`, a line break;
+ *  - redirections `[n]>`, `>>`, `>|`, `<`, `<>`, `>&`, `<&`, `&>`, `&>>`,
+ *    `<<<`, here-documents `<<`/`<<-` with a body (substitutions in the body only
+ *    with an unquoted delimiter);
+ *  - compound commands: `( … )`, `{ …; }`, `if/elif/else`, `while`, `until`,
+ *    `for`/`select` (and `for ((…))`), `case` (`;;`, `;&`, `;;&`), functions
+ *    (`f() …`, `function f …`), `(( … ))`, `[[ … ]]`, `!`; arrays `a=(…)`;
+ *  - a comment is `#` at the start of a word.
  *
- * Всё прочее — ОТКАЗ с причиной (`ok: false`): незакрытая кавычка,
- * подстановка или here-документ, лишняя `)`, неожиданное ключевое слово.
- * «Не смог разобрать» нельзя путать с «команды нет»: правило, получившее отказ,
- * обязано судить его как нарушение.
+ * Everything else is a REFUSAL with a reason (`ok: false`): an unclosed quote,
+ * substitution or here-document, an extra `)`, an unexpected keyword.
+ * "Could not parse" must not be confused with "no command": a rule that got a refusal
+ * must judge it as a violation.
  *
- * Чего разбор НЕ знает: алиасов и смысла аргументов — какая программа
- * исполняет свои аргументы (`sh -c`, `npx`, `env`), решает тот, кто читает
- * дерево.
+ * What the parser does NOT know: aliases and the meaning of arguments — which program
+ * executes its arguments (`sh -c`, `npx`, `env`) is decided by whoever reads the
+ * tree.
  */
 export function parseShell(script: string): ShellParse {
   class ShellSyntaxFailure extends Error {}
@@ -45,7 +45,7 @@ export function parseShell(script: string): ShellParse {
     };
     const pending: PendingHeredoc[] = [];
 
-    /** Начала строк — один раз: номер строки нужен каждой команде. */
+    /** Line starts — once: every command needs a line number. */
     const lineStarts = [0];
     for (let index = 0; index < length; index += 1) {
       if (source[index] === '\n') {
@@ -66,7 +66,7 @@ export function parseShell(script: string): ShellParse {
       return low + 1;
     };
     const fail = (what: string): never => {
-      throw new ShellSyntaxFailure(`${what} (строка ${lineAt(pos)})`);
+      throw new ShellSyntaxFailure(`${what} (line ${lineAt(pos)})`);
     };
     const peek = (offset = 0): string => source[pos + offset] ?? '';
     const isBlank = (char: string): boolean => char === ' ' || char === '\t' || char === '\r';
@@ -95,7 +95,7 @@ export function parseShell(script: string): ShellParse {
         let body = '';
         for (;;) {
           if (pos >= length) {
-            fail(`незакрытый here-документ <<${heredoc.delimiter}`);
+            fail(`unclosed here-document <<${heredoc.delimiter}`);
           }
           const end = source.indexOf('\n', pos);
           const line = source.slice(pos, end === -1 ? length : end);
@@ -112,7 +112,7 @@ export function parseShell(script: string): ShellParse {
       pos += 1;
       readHeredocBodies();
     };
-    /** Пробелы, комментарии и переводы строк (после `&&`, `|`, внутри `[[ ]]`). */
+    /** Spaces, comments and line breaks (after `&&`, `|`, inside `[[ ]]`). */
     const skipLinebreaks = (): void => {
       for (;;) {
         skipBlanks();
@@ -122,7 +122,7 @@ export function parseShell(script: string): ShellParse {
         newline();
       }
     };
-    /** Разделители команд списка: перевод строки, `;` (не `;;`/`;&`), `&` (не `&&`/`&>`). */
+    /** List command separators: a line break, `;` (not `;;`/`;&`), `&` (not `&&`/`&>`). */
     const skipSeparators = (): void => {
       for (;;) {
         skipBlanks();
@@ -139,7 +139,7 @@ export function parseShell(script: string): ShellParse {
       }
     };
 
-    /** Ключевое слово на месте команды — без чтения: только неэкранированный текст до метазнака. */
+    /** A keyword in command position — without reading: only unescaped text up to a metacharacter. */
     const peekReserved = (): string | null => {
       let end = pos;
       while (end < length && !isMeta(source[end] ?? '') && !`'"\\$\``.includes(source[end] ?? '')) {
@@ -156,25 +156,25 @@ export function parseShell(script: string): ShellParse {
     const expectReserved = (word: string): void => {
       skipBlanks();
       if (peekReserved() !== word) {
-        fail(`ожидалось ${word}`);
+        fail(`expected ${word}`);
       }
       pos += word.length;
     };
     const expectChar = (char: string): void => {
       if (peek() !== char) {
-        fail(`ожидалось ${char}`);
+        fail(`expected ${char}`);
       }
       pos += 1;
     };
 
-    // --- слова ---------------------------------------------------------------
+    // --- words ---------------------------------------------------------------
 
     const readBacktick = (quoted: boolean): ShellWordPart => {
       let decoded = '';
       let index = pos + 1;
       for (;;) {
         if (index >= length) {
-          return fail('незакрытая обратная кавычка');
+          return fail('unclosed backquote');
         }
         const char = source[index] ?? '';
         if (char === '`') {
@@ -193,14 +193,14 @@ export function parseShell(script: string): ShellParse {
       return { kind: 'command', body: scan(decoded).list(), quoted };
     };
 
-    /** `((` … `))` после открывающих скобок: подстановки внутри. */
+    /** `((` … `))` after the opening parentheses: substitutions inside. */
     const readArithmetic = (): ShellCommand[] => {
       const nested: ShellCommand[] = [];
       let depth = 0;
       for (;;) {
         const char = peek();
         if (char === '') {
-          return fail('незакрытое ((');
+          return fail('unclosed ((');
         }
         if (char === '(') {
           depth += 1;
@@ -208,7 +208,7 @@ export function parseShell(script: string): ShellParse {
         } else if (char === ')') {
           if (depth === 0) {
             if (peek(1) !== ')') {
-              return fail('ожидалось ))');
+              return fail('expected ))');
             }
             pos += 2;
             return nested;
@@ -252,7 +252,7 @@ export function parseShell(script: string): ShellParse {
         for (;;) {
           const char = peek();
           if (char === '') {
-            return fail('незакрытая подстановка ${');
+            return fail('unclosed substitution ${');
           }
           if (char === '}') {
             pos += 1;
@@ -272,7 +272,7 @@ export function parseShell(script: string): ShellParse {
           } else if (char === "'" && !quoted) {
             const end = source.indexOf("'", pos + 1);
             if (end === -1) {
-              return fail('незакрытая одинарная кавычка');
+              return fail('unclosed single quote');
             }
             pos = end + 1;
           } else {
@@ -290,7 +290,7 @@ export function parseShell(script: string): ShellParse {
       return { kind: 'literal', text: '$', quoted };
     };
 
-    /** Содержимое двойных кавычек до `terminator` (`null` — до конца текста: тело here-документа). */
+    /** The content of double quotes up to `terminator` (`null` — to the end of the text: a here-document body). */
     const readQuoted = (terminator: '"' | null): ShellWordPart[] => {
       const parts: ShellWordPart[] = [];
       let text = '';
@@ -305,7 +305,7 @@ export function parseShell(script: string): ShellParse {
         const char = peek();
         if (char === '') {
           if (terminator !== null) {
-            fail('незакрытая двойная кавычка');
+            fail('unclosed double quote');
           }
           break;
         }
@@ -382,7 +382,7 @@ export function parseShell(script: string): ShellParse {
         if (char === "'") {
           const end = source.indexOf("'", pos + 1);
           if (end === -1) {
-            fail('незакрытая одинарная кавычка');
+            fail('unclosed single quote');
           }
           add(source.slice(pos + 1, end), true);
           if (end === pos + 1 && text === '') {
@@ -396,7 +396,7 @@ export function parseShell(script: string): ShellParse {
           let index = pos + 2;
           for (;;) {
             if (index >= length) {
-              fail("незакрытая кавычка $'");
+              fail("unclosed quote $'");
             }
             const inner = source[index] ?? '';
             if (inner === "'") {
@@ -461,12 +461,12 @@ export function parseShell(script: string): ShellParse {
           continue;
         }
         if (char === '(' && !textQuoted && /[@!+*?]$/.test(text)) {
-          // extglob `@(a|b)`, `!(x)`: скобки — часть шаблона.
+          // extglob `@(a|b)`, `!(x)`: the parentheses are part of the pattern.
           let depth = 0;
           do {
             const inner = peek();
             if (inner === '') {
-              fail('незакрытый шаблон (');
+              fail('unclosed pattern (');
             }
             depth += inner === '(' ? 1 : inner === ')' ? -1 : 0;
             add(inner, false);
@@ -486,7 +486,7 @@ export function parseShell(script: string): ShellParse {
       return { parts, raw: source.slice(start, pos) };
     };
 
-    // --- перенаправления -----------------------------------------------------
+    // --- redirections -----------------------------------------------------
 
     const redirectAhead = (): boolean => {
       let end = pos;
@@ -511,7 +511,7 @@ export function parseShell(script: string): ShellParse {
       skipBlanks();
       const target = readWord();
       if (target.raw === '') {
-        fail(`нет цели перенаправления ${operator}`);
+        fail(`no redirection target ${operator}`);
       }
       if (operator !== '<<' && operator !== '<<-') {
         return { operator, target };
@@ -547,7 +547,7 @@ export function parseShell(script: string): ShellParse {
       }
     };
 
-    // --- команды -------------------------------------------------------------
+    // --- commands -------------------------------------------------------------
 
     const compound = (
       keyword: Extract<ShellCommand, { kind: 'compound' }>['keyword'],
@@ -574,7 +574,7 @@ export function parseShell(script: string): ShellParse {
         }
         const char = peek();
         if (char === '') {
-          return fail('нет ]]');
+          return fail('no ]]');
         }
         if (isMeta(char)) {
           pos += 1;
@@ -608,7 +608,7 @@ export function parseShell(script: string): ShellParse {
         if (char === '(') {
           const [only] = words;
           if (words.length === 1 && only !== undefined && assignments.length === 0) {
-            // Определение функции `имя () тело`.
+            // A function definition `name () body`.
             pos += 1;
             skipBlanks();
             expectChar(')');
@@ -616,11 +616,11 @@ export function parseShell(script: string): ShellParse {
             const body = parseCommand();
             return compound('function', line, { body: [body], name: only.raw });
           }
-          return fail('неожиданная (');
+          return fail('unexpected (');
         }
         const word = readWord();
         if (word.raw === '') {
-          return fail(`неожиданный знак ${char}`);
+          return fail(`unexpected character ${char}`);
         }
         const first = word.parts[0];
         const assignment =
@@ -632,7 +632,7 @@ export function parseShell(script: string): ShellParse {
           const valueParts = [...(rest === '' ? [] : [{ ...first, text: rest }]), ...word.parts.slice(1)];
           let value: ShellWord = { parts: valueParts, raw: word.raw.slice(assignment[0].length) };
           if (peek() === '(' && word.raw.endsWith('=')) {
-            // Массив `a=(x y)`: элементы — слова, подстановки в них исполняются.
+            // An array `a=(x y)`: the elements are words, substitutions in them are executed.
             pos += 1;
             const items: ShellWordPart[] = [];
             for (;;) {
@@ -642,7 +642,7 @@ export function parseShell(script: string): ShellParse {
                 break;
               }
               if (peek() === '') {
-                fail('незакрытый массив (');
+                fail('unclosed array (');
               }
               items.push(...readWord().parts);
             }
@@ -654,7 +654,7 @@ export function parseShell(script: string): ShellParse {
         words.push(word);
       }
       if (assignments.length === 0 && words.length === 0 && redirects.length === 0) {
-        return fail(`пустая команда перед «${peek() || 'концом текста'}»`);
+        return fail(`empty command before "${peek() || 'the end of the text'}"`);
       }
       return { kind: 'simple', assignments, words, redirects, line };
     };
@@ -706,7 +706,7 @@ export function parseShell(script: string): ShellParse {
             } else if (branch === 'fi') {
               break;
             } else {
-              return fail('нет fi');
+              return fail('no fi');
             }
           }
           return compound('if', line, { body });
@@ -729,7 +729,7 @@ export function parseShell(script: string): ShellParse {
             nested.push(...readArithmetic());
           } else {
             if (readWord().raw === '') {
-              fail(`нет имени переменной ${reserved}`);
+              fail(`no variable name ${reserved}`);
             }
             skipLinebreaks();
             if (peekReserved() === 'in') {
@@ -763,7 +763,7 @@ export function parseShell(script: string): ShellParse {
               break;
             }
             if (peek() === '') {
-              return fail('нет esac');
+              return fail('no esac');
             }
             if (peek() === '(') {
               pos += 1;
@@ -772,7 +772,7 @@ export function parseShell(script: string): ShellParse {
               skipBlanks();
               const pattern = readWord();
               if (pattern.raw === '') {
-                fail('нет шаблона case');
+                fail('no case pattern');
               }
               words.push(pattern);
               skipBlanks();
@@ -806,11 +806,11 @@ export function parseShell(script: string): ShellParse {
           return compound('function', line, { body: [parseCommand()], name });
         }
         default:
-          return fail(`неожиданное ${reserved}`);
+          return fail(`unexpected ${reserved}`);
       }
     };
 
-    /** Команды списка до одного из `terminators` (не съедается) или конца текста. */
+    /** List commands up to one of `terminators` (not consumed) or the end of the text. */
     const parseList = (terminators: ReadonlySet<string>): ShellCommand[] => {
       const commands: ShellCommand[] = [];
       for (;;) {
@@ -818,10 +818,10 @@ export function parseShell(script: string): ShellParse {
         const char = peek();
         if (char === '') {
           if (terminators.size === 1 && terminators.has(')')) {
-            fail('незакрытая подстановка $( или подоболочка (: нет )');
+            fail('unclosed substitution $( or subshell (: no )');
           }
           if (terminators.size > 0) {
-            fail(`нет ${[...terminators].join(' или ')}`);
+            fail(`no ${[...terminators].join(' or ')}`);
           }
           return commands;
         }
@@ -829,13 +829,13 @@ export function parseShell(script: string): ShellParse {
           if (terminators.has(')')) {
             return commands;
           }
-          fail('лишняя )');
+          fail('extra )');
         }
         if (char === ';') {
           if (terminators.has(';;')) {
             return commands;
           }
-          fail('лишний ;;');
+          fail('extra ;;');
         }
         const reserved = peekReserved();
         if (reserved !== null && terminators.has(reserved)) {
@@ -858,7 +858,7 @@ export function parseShell(script: string): ShellParse {
         }
         const after = peek();
         if (!(after === '' || after === '\n' || after === ';' || after === '&' || after === ')')) {
-          fail(`неожиданный знак ${after}`);
+          fail(`unexpected character ${after}`);
         }
       }
     };
@@ -867,7 +867,7 @@ export function parseShell(script: string): ShellParse {
       list: () => {
         const commands = parseList(new Set());
         if (pending.length > 0) {
-          fail(`незакрытый here-документ <<${pending[0]?.delimiter ?? ''}`);
+          fail(`unclosed here-document <<${pending[0]?.delimiter ?? ''}`);
         }
         return commands;
       },

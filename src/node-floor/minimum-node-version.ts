@@ -1,21 +1,21 @@
 import { normalizeNodeRange, satisfiesNodeRange } from '@hoshinotatsuya/node-guard';
 
 /**
- * Наименьшая версия node (`X.Y.Z`), которую пускает диапазон `engines.node`,
- * или `undefined`, если диапазон не пускает ни одной.
+ * The lowest node version (`X.Y.Z`) that an `engines.node` range admits,
+ * or `undefined` if the range admits none.
  *
- * Считается, а не пробуется на списке версий: проба «22.12.0 не входит» зелена
- * на `>=24.0.0 || <1.0.0`. Каждый набор диапазона — пересечение полупрямых, то
- * есть отрезок, и его нижний конец — либо 0.0.0 (в наборе нет нижней границы),
- * либо одна из границ диапазона (`>=`, `^`, `=`), либо следующая за ней версия
- * (`>`). Значит минимум объединения наборов — наименьший из этих кандидатов,
- * который диапазон пускает.
+ * It is computed, not tried on a list of versions: the probe "22.12.0 is not in it" is green
+ * on `>=24.0.0 || <1.0.0`. Each set of the range is an intersection of half-lines, that
+ * is a segment, and its lower end is either 0.0.0 (the set has no lower bound),
+ * or one of the range bounds (`>=`, `^`, `=`), or the version right after it
+ * (`>`). So the minimum of the union of sets is the smallest of these candidates
+ * that the range admits.
  *
- * Синтаксис — тот же, что у satisfiesNodeRange (один разборщик на все гейты):
- * запись вне подмножества — отказ (бросает), а не «минимума нет». Границы
- * берутся из РАСКРЫТОЙ записи (normalizeNodeRange): частичная `>=24` или `24.x`
- * своих чисел X.Y.Z не содержит, и поиск по исходному тексту ответил бы «не
- * пускает ни одной версии» на исправной записи.
+ * The syntax is the same as in satisfiesNodeRange (one parser for all gates):
+ * an entry outside the subset is a refusal (throws), not "no minimum". The bounds
+ * are taken from the EXPANDED entry (normalizeNodeRange): a partial `>=24` or `24.x`
+ * does not contain its own X.Y.Z numbers, and a search over the source text would answer "admits
+ * no version" on a correct entry.
  */
 export function minimumNodeVersion(range: string): string | undefined {
   const bounds = [...normalizeNodeRange(range).matchAll(/(\d+)\.(\d+)\.(\d+)/g)].map((match) => [

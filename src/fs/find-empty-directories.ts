@@ -4,48 +4,48 @@ import { join, relative, sep } from 'node:path';
 import { normalizeDir } from '../files/normalize-dir';
 
 /**
- * Каталоги под `root`, в поддереве которых НЕТ НИ ОДНОГО ФАЙЛА, и каталоги,
- * которые не удалось прочитать. Пути — относительно `root`, через `/`.
+ * Directories under `root` whose subtree has NO FILE AT ALL, and directories
+ * that could not be read. Paths are relative to `root`, with `/`.
  *
- * Почему «нет файлов в поддереве», а не «нет записей» (`find -type d -empty`):
- * каталог, содержащий только другие пустые каталоги, пуст по сути, и именно
- * такой рудимент был самым дорогим — `analysis/controllers/{dtos,presenters,
- * schemas}` была ПУСТОЙ копией раскладки живого `analysis/presentation/`.
- * `find -type d -empty` назвал бы три листа и промолчал бы про `controllers`,
- * то есть после удаления листьев рудимент остался бы — и с ним двусмысленность
- * «какая из двух раскладок настоящая».
+ * Why "no files in the subtree" and not "no entries" (`find -type d -empty`):
+ * a directory containing only other empty directories is empty in essence, and exactly
+ * such a leftover was the most expensive one: `analysis/controllers/{dtos,presenters,
+ * schemas}` was an EMPTY copy of the layout of the live `analysis/presentation/`.
+ * `find -type d -empty` would name three leaves and say nothing about `controllers`,
+ * so after removing the leaves the leftover would remain, and with it the ambiguity
+ * "which of the two layouts is the real one".
  *
- * Называется САМЫЙ ВЕРХНИЙ пустой каталог, а не все уровни: это ровно тот
- * путь, который надо удалить, и одно удаление закрывает всё поддерево.
- * Внутренние уровни в сообщении были бы не отдельными находками, а копиями
- * одной.
+ * The TOPMOST empty directory is named, not every level: that is exactly the
+ * path to remove, and one removal closes the whole subtree.
+ * Inner levels in the message would not be separate findings but copies
+ * of one.
  *
- * «Не смог прочитать» — НАРУШЕНИЕ, а не пропуск: непрочитанный каталог не
- * равен проверенному. При этом для РОДИТЕЛЯ такое поддерево считается
- * непустым — иначе один отказ чтения породил бы вторую, ложную находку
- * («родитель пуст»), и настоящая причина утонула бы.
+ * "Could not read" is a VIOLATION, not a skip: an unread directory is not
+ * equal to a checked one. At the same time, for the PARENT such a subtree counts as
+ * non-empty: otherwise one read failure would produce a second, false finding
+ * ("the parent is empty"), and the real cause would drown.
  *
- * Из обхода исключён `node_modules` на любой глубине: его содержимое
- * создаёт пакетный менеджер, оно не в репозитории и чинить там нечего. По
- * умолчанию остальное под src судится, включая vendored `src/package`: git не
- * умеет хранить пустой каталог вовсе, значит любой такой каталог в рабочем
- * дереве — это локальный осадок, а не чья-то поставка. `skipDirs` (0.5.0)
- * исключает каталоги по ПУТИ — для раскладки, где каталог живёт по своим
- * правилам (сгенерированный клиент, подмодуль).
+ * `node_modules` at any depth is excluded from the walk: its contents are
+ * created by the package manager, they are not in the repository and there is nothing to fix. By
+ * default everything else under src is judged, including the vendored `src/package`: git
+ * cannot store an empty directory at all, so any such directory in the work
+ * tree is local sediment, not someone's delivery. `skipDirs` (0.5.0)
+ * excludes directories by PATH, for a layout where a directory lives by its own
+ * rules (a generated client, a submodule).
  *
- * Символические ссылки на каталоги НЕ раскрываются (`isDirectory()` у Dirent
- * для них ложь): они считаются содержимым родителя. Иначе обход мог бы уйти
- * в цикл, а ссылка на пустой каталог вне дерева стала бы находкой не про нас.
+ * Symbolic links to directories are NOT resolved (`isDirectory()` of a Dirent
+ * is false for them): they count as content of the parent. Otherwise the walk could go
+ * into a cycle, and a link to an empty directory outside the tree would become a finding not about us.
  */
-/** Файлы, которые содержимым каталога не считаются. */
+/** Files that do not count as directory content. */
 const NOT_CONTENT: ReadonlySet<string> = new Set(['.DS_Store', '.gitkeep', '.keep', 'Thumbs.db']);
 
 export function findEmptyDirectories(
   root: string,
   options: {
     /**
-     * Каталоги (относительно `root`, через `/`), которые не судятся: не
-     * обходятся и, как `node_modules`, наполняют родителя. По умолчанию пусто.
+     * Directories (relative to `root`, with `/`) that are not judged: they are not
+     * walked and, like `node_modules`, fill the parent. Empty by default.
      */
     readonly skipDirs?: readonly string[];
   } = {},
@@ -60,9 +60,9 @@ export function findEmptyDirectories(
   const pathFromRoot = (dir: string): string => relative(root, dir).split(sep).join('/');
 
   /**
-   * Возвращает, есть ли в поддереве хоть один файл, и находки поддерева.
-   * Забирает их РОДИТЕЛЬ, и только если сам этот каталог непустой: иначе
-   * родитель называет его целиком, а внутренние уровни отбрасывает.
+   * Returns whether the subtree has at least one file, and the findings of the subtree.
+   * The PARENT takes them, and only if this directory itself is non-empty: otherwise
+   * the parent names it as a whole and drops the inner levels.
    */
   const walk = (dir: string): { hasFiles: boolean; nested: typeof violations } => {
     visited += 1;
@@ -73,7 +73,7 @@ export function findEmptyDirectories(
     } catch (error) {
       violations.push({
         path: pathFromRoot(dir),
-        reason: `каталог не читается: ${error instanceof Error ? error.message : String(error)}`,
+        reason: `directory is not readable: ${error instanceof Error ? error.message : String(error)}`,
       });
       return { hasFiles: true, nested: [] };
     }
@@ -83,9 +83,9 @@ export function findEmptyDirectories(
 
     for (const entry of entries) {
       if (!entry.isDirectory()) {
-        // Мусор ОС и маркеры «держать каталог» содержимым не считаются: каталог
-        // с одним `.DS_Store` (Finder macOS) или `.gitkeep` — тот же пустой
-        // рудимент, а прежде он прятался от гейта (внешний аудит 13.11.2026).
+        // OS junk and "keep the directory" markers do not count as content: a directory
+        // with a single `.DS_Store` (macOS Finder) or `.gitkeep` is the same empty
+        // leftover, and previously it hid from the gate (external audit of 13.11.2026).
         if (!NOT_CONTENT.has(entry.name)) {
           hasFiles = true;
         }
@@ -93,9 +93,9 @@ export function findEmptyDirectories(
       }
 
       if (entry.name === 'node_modules' || skipped.has(pathFromRoot(join(dir, entry.name)))) {
-        // Пропущенное поддерево не судим, но родителя оно наполняет:
-        // каталог с node_modules (или исключённым каталогом) внутри пустым не
-        // назовёшь — иначе исключение породило бы ложную находку у родителя.
+        // A skipped subtree is not judged, but it fills the parent:
+        // a directory with node_modules (or an excluded directory) inside cannot be called
+        // empty, otherwise the exclusion would produce a false finding for the parent.
         hasFiles = true;
         continue;
       }
@@ -105,11 +105,11 @@ export function findEmptyDirectories(
         hasFiles = true;
         nested.push(...child.nested);
       } else {
-        // Находки ИЗНУТРИ пустого каталога сюда не переносятся намеренно:
-        // их поглощает он сам, и в отчёт идёт один верхний путь.
+        // Findings from INSIDE an empty directory are deliberately not carried over here:
+        // it absorbs them itself, and one top path goes into the report.
         nested.push({
           path: pathFromRoot(join(dir, entry.name)),
-          reason: 'пустой каталог: в поддереве нет ни одного файла',
+          reason: 'empty directory: no files in the subtree',
         });
       }
     }
@@ -120,12 +120,12 @@ export function findEmptyDirectories(
   const top = walk(root);
   violations.push(...top.nested);
 
-  // Сам корень обхода тоже может оказаться пустым, и назвать его некому:
-  // в цикле выше он не участвует.
+  // The walk root itself may turn out empty too, and there is no one to name it:
+  // it does not take part in the loop above.
   if (!top.hasFiles) {
     violations.push({
       path: '.',
-      reason: 'пустой каталог: в поддереве нет ни одного файла',
+      reason: 'empty directory: no files in the subtree',
     });
   }
 

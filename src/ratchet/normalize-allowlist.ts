@@ -1,24 +1,24 @@
 import type { ReasonedAllowlist } from '../types/reasoned-allowlist.type';
 
 /**
- * Allowlist в двух формах: `{файл: число}` — прежний формат проектов (так
- * хранят multi-declaration самописные гейты) и `{файл: {count, reason}}`.
- * Числовая запись получает причину-заглушку `<без причины: прежний формат>`
- * ТОЛЬКО если она есть в замороженной базе (`legacyBaseline`: числовые записи
- * на день перевода) с числом не меньше: перевод на библиотеку не требует
- * переписать списки, но НОВАЯ числовая запись (`"x.ts": 3`) — необъяснённая.
- * До 0.10 заглушку получала любая числовая запись, и «причина названа»
- * проходила без причины.
+ * An allowlist in two shapes: `{file: number}` is the previous format of projects (this is how
+ * hand-written gates store multi-declaration) and `{file: {count, reason}}`.
+ * A numeric entry gets the placeholder reason `<no reason: previous format>`
+ * ONLY if it is present in the frozen baseline (`legacyBaseline`: the numeric entries
+ * on the day of the switch) with a number not smaller: switching to the library does not require
+ * rewriting the lists, but a NEW numeric entry (`"x.ts": 3`) is unexplained.
+ * Before 0.10 any numeric entry got the placeholder, and "a reason is named"
+ * passed without a reason.
  */
-export const LEGACY_REASON = '<без причины: прежний формат>';
+export const LEGACY_REASON = '<no reason: previous format>';
 
 /**
- * Запись не той формы (`null`, строка, `{count: 'x'}`) не роняет сверку
- * (`entry.count` на `null` — TypeError, и гейт отвечал стеком), а становится
- * необъяснённой: причина `''`, число — 0, если оно не целое неотрицательное.
- * Значит, запись краснеет в «у каждого допущения названа причина» и не
- * допускает ни одной находки. Сам allowlist не объект — отказ с названием
- * формы, а не «записей нет».
+ * An entry of the wrong shape (`null`, a string, `{count: 'x'}`) does not crash the comparison
+ * (`entry.count` on `null` is a TypeError, and the gate answered with a stack), but becomes
+ * unexplained: the reason is `''`, the number is 0 unless it is a non-negative integer.
+ * So the entry goes red in "every allowance names a reason" and does not
+ * allow a single finding. An allowlist that is itself not an object is a refusal naming the
+ * shape, not "no entries".
  */
 export function normalizeAllowlist(
   raw: Readonly<Record<string, number | { count: number; reason: string }>>,
@@ -26,7 +26,7 @@ export function normalizeAllowlist(
 ): ReasonedAllowlist {
   const shape: unknown = raw;
   if (typeof shape !== 'object' || shape === null || Array.isArray(shape)) {
-    throw new Error(`allowlist не объект {файл: запись}: ${JSON.stringify(shape)}`);
+    throw new Error(`allowlist is not an object {file: entry}: ${JSON.stringify(shape)}`);
   }
   const countOf = (value: unknown): number =>
     typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : 0;

@@ -6,7 +6,7 @@ import { loadTypescript } from './load-typescript';
 
 const realRequire = (id: string): unknown => require(id);
 
-/** Главный вход `typescript` 7.x (lib/version.cjs 7.0.2): JS API компилятора в нём нет. */
+/** The main entry of `typescript` 7.x (lib/version.cjs 7.0.2): it has no compiler JS API. */
 const TYPESCRIPT_7_ENTRY = Object.freeze({ version: '7.0.2', versionMajorMinor: '7.0' });
 
 const notFound = (id: string): never => {
@@ -15,7 +15,7 @@ const notFound = (id: string): never => {
   });
 };
 
-/** Загрузчик: `typescript` — как задано, остальное — настоящий require (или «не найден»). */
+/** Loader: `typescript` as given, the rest is the real require (or "not found"). */
 const loader =
   (typescript: unknown, typescript6: 'real' | 'absent') =>
   (id: string): unknown => {
@@ -25,8 +25,8 @@ const loader =
     return typescript6 === 'absent' ? notFound(id) : realRequire(id);
   };
 
-describe('loadTypescript: компилятор с JS API — проекта, иначе @typescript/typescript6, иначе отказ', () => {
-  it('TypeScript проекта с API (5.9) — он сам, а не запасной', () => {
+describe('loadTypescript: a compiler with the JS API: the project one, otherwise @typescript/typescript6, otherwise a refusal', () => {
+  it('the project TypeScript with the API (5.9) is used itself, not the fallback', () => {
     const engine = loadTypescript(loader(realRequire('typescript'), 'real'));
     expect([engine.module, engine.version, engine.api]).toEqual([
       'typescript',
@@ -35,7 +35,7 @@ describe('loadTypescript: компилятор с JS API — проекта, и�
     ]);
   });
 
-  it('TypeScript 7 (вход без API) — @typescript/typescript6 с API 6.x', () => {
+  it('TypeScript 7 (an entry without the API) gives @typescript/typescript6 with the 6.x API', () => {
     const engine = loadTypescript(loader(TYPESCRIPT_7_ENTRY, 'real'));
     expect([engine.module, engine.version, typeof engine.api.createSourceFile]).toEqual([
       '@typescript/typescript6',
@@ -44,27 +44,27 @@ describe('loadTypescript: компилятор с JS API — проекта, и�
     ]);
   });
 
-  it('typescript не установлен — тоже @typescript/typescript6', () => {
+  it('typescript not installed also gives @typescript/typescript6', () => {
     expect(loadTypescript(loader('absent', 'real')).module).toBe('@typescript/typescript6');
   });
 
-  it('ни у кого нет API — отказ, называющий обе причины и что поставить', () => {
+  it('nobody has the API: a refusal naming both causes and what to install', () => {
     expect(() => loadTypescript(loader(TYPESCRIPT_7_ENTRY, 'absent'))).toThrow(
-      "нет компилятора TypeScript с JS API (createSourceFile, createProgram) для разбора исходников: typescript 7.0.2 — без JS API компилятора; @typescript/typescript6 не загружается (Cannot find module '@typescript/typescript6'). С TypeScript 7+ API даёт пакет @typescript/typescript6",
+      "no TypeScript compiler with the JS API (createSourceFile, createProgram) to parse sources: typescript 7.0.2 has no compiler JS API; @typescript/typescript6 does not load (Cannot find module '@typescript/typescript6'). For TypeScript 7+ the API comes from the package @typescript/typescript6",
     );
     expect(() => loadTypescript(() => null)).toThrow(
-      'typescript — без JS API компилятора; @typescript/typescript6 — без JS API компилятора.',
+      'typescript has no compiler JS API; @typescript/typescript6 has no compiler JS API.',
     );
   });
 
-  it('половина API (createSourceFile без createProgram) — не компилятор', () => {
+  it('half of the API (createSourceFile without createProgram) is not a compiler', () => {
     const half = { version: '9.0.0', createSourceFile: () => undefined };
     expect(loadTypescript(loader(half, 'real')).module).toBe('@typescript/typescript6');
   });
 });
 
-describe('пакет без компилятора: импорт и правила без разбора TypeScript работают', () => {
-  it('TypeScript 7 без @typescript/typescript6: пустые каталоги судятся, разбор — понятный отказ', () => {
+describe('package without a compiler: the import and the rules without TypeScript parsing work', () => {
+  it('TypeScript 7 without @typescript/typescript6: empty directories are judged, parsing is a clear refusal', () => {
     const project = fixtureProject({ 'src/a.ts': 'export const a = 1;\n', 'src/empty': null });
     try {
       let verdict: unknown;
@@ -97,7 +97,7 @@ describe('пакет без компилятора: импорт и правил
         }
       });
       expect(verdict).toEqual({
-        empty: ['src/empty — пустой каталог: в поддереве нет ни одного файла'],
+        empty: ['src/empty — empty directory: no files in the subtree'],
         parsed: '@hoshinotatsuya/arch-gates',
         engine: '@hoshinotatsuya/arch-gates',
       });
@@ -107,29 +107,29 @@ describe('пакет без компилятора: импорт и правил
   });
 });
 
-describe('свои типы публичного API — обратно в узлы компилятора только свои', () => {
-  it('ParsedSource не из разбора — отказ, а не пустой обход', () => {
+describe('own types of the public API convert back to compiler nodes only for its own nodes', () => {
+  it('a ParsedSource not from parsing is refused, not an empty walk', () => {
     expect(() => asTsSourceFile({ fileName: 'x.ts', text: 'export const a = 1;' })).toThrow(
-      'x.ts: не файл, разобранный компилятором пакета (parseSourceFile)',
+      'x.ts: not a file parsed by the package compiler (parseSourceFile)',
     );
-    // Узел с телом (`statements`), но не файл; вид «файл» без тела — тоже не файл разбора.
+    // A node with a body (`statements`) but not a file; the "file" kind without a body is not a parsed file either.
     const ts = realRequire('typescript') as typeof import('typescript');
     const block = Object.assign(ts.factory.createBlock([]), { fileName: 'b.ts', text: '' });
     const hollow = { kind: ts.SyntaxKind.SourceFile, fileName: 'h.ts', text: '' };
-    expect(() => asTsSourceFile(block)).toThrow('b.ts: не файл');
-    expect(() => asTsSourceFile(hollow)).toThrow('h.ts: не файл');
+    expect(() => asTsSourceFile(block)).toThrow('b.ts: not a file');
+    expect(() => asTsSourceFile(hollow)).toThrow('h.ts: not a file');
     const parsed = ts.createSourceFile('ok.ts', 'export const a = 1;', ts.ScriptTarget.Latest, true);
     expect(asTsSourceFile(parsed)).toBe(parsed);
   });
 
-  it('TypeProgram без проверки типов — отказ', () => {
+  it('a TypeProgram without type checking is refused', () => {
     expect(() => asTsProgram({ getSourceFiles: () => [] })).toThrow(
-      'не программа компилятора пакета (createProgram): нет проверки типов',
+      'not a program of the package compiler (createProgram): no type checking',
     );
-    // Половина программы (проверка типов без lib-признака и наоборот) — тоже отказ.
+    // Half a program (type checking without the lib marker and vice versa) is refused too.
     const half = { getSourceFiles: () => [], getTypeChecker: () => ({}) };
     const otherHalf = { getSourceFiles: () => [], isSourceFileDefaultLibrary: () => false };
-    expect(() => asTsProgram(half)).toThrow('нет проверки типов');
-    expect(() => asTsProgram(otherHalf)).toThrow('нет проверки типов');
+    expect(() => asTsProgram(half)).toThrow('no type checking');
+    expect(() => asTsProgram(otherHalf)).toThrow('no type checking');
   });
 });

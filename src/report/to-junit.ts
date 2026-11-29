@@ -1,9 +1,9 @@
 import type { GateRun } from '../types/gate-run.type';
 
 /**
- * Отчёт гейтов в JUnit XML (отчёт тестов MR в GitLab/Jenkins): правило —
- * `testsuite`, нарушение — `testcase` с `failure`; правило без нарушений —
- * один проходящий `testcase`, чтобы прогон был виден, а не отсутствовал.
+ * The gate report in JUnit XML (the MR test report in GitLab/Jenkins): a rule is a
+ * `testsuite`, a violation is a `testcase` with a `failure`; a rule without violations is
+ * one passing `testcase`, so that the run is visible rather than absent.
  */
 export function toJUnit(runs: readonly GateRun[]): string {
   const escapeXml = (text: string): string =>
@@ -11,7 +11,7 @@ export function toJUnit(runs: readonly GateRun[]): string {
   const suites = runs.map((run) => {
     const cases =
       run.violations.length === 0
-        ? [`    <testcase classname="${escapeXml(run.rule)}" name="нарушений нет"/>`]
+        ? [`    <testcase classname="${escapeXml(run.rule)}" name="no violations"/>`]
         : run.violations.map(
             (violation) =>
               `    <testcase classname="${escapeXml(run.rule)}" name="${escapeXml(violation)}"><failure message="${escapeXml(violation)}"/></testcase>`,

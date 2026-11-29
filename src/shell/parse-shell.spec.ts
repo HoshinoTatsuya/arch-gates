@@ -2,11 +2,11 @@ import { parseShell } from './parse-shell';
 import { staticWordText } from './static-word-text';
 import type { ShellCommand } from './types/shell-command.type';
 
-/** Простые команды дерева по порядку — как `программа арг…`, вложенные с отступом `>`. */
+/** Simple commands of the tree in order — as `program arg…`, nested ones indented with `>`. */
 const outline = (script: string): string[] => {
   const parsed = parseShell(script);
   if (!parsed.ok) {
-    return [`ОТКАЗ: ${parsed.reason}`];
+    return [`REFUSAL: ${parsed.reason}`];
   }
   const out: string[] = [];
   const walk = (commands: readonly ShellCommand[], depth: string): void => {
@@ -52,9 +52,9 @@ const outline = (script: string): string[] => {
   return out;
 };
 
-describe('parseShell: дерево команд скрипта', () => {
-  it('списки и конвейеры, кавычки и экраны, продолжение строк, комментарии', () => {
-    expect(outline('a "b c" \\\n  d && e # хвост\ng | h; i || j & k |& l')).toEqual([
+describe('parseShell: the command tree of a script', () => {
+  it('lists and pipelines, quotes and escapes, line continuations, comments', () => {
+    expect(outline('a "b c" \\\n  d && e # tail\ng | h; i || j & k |& l')).toEqual([
       'a b c d',
       'e',
       'g',
@@ -69,7 +69,7 @@ describe('parseShell: дерево команд скрипта', () => {
     ]);
   });
 
-  it('перенаправления не становятся словами; here-документ — данные, кроме подстановок без кавычек', () => {
+  it('redirections do not become words; a here-document is data, except for unquoted substitutions', () => {
     expect(outline('jest --ci 2>&1 | tee log\njest > out.txt <in 2>>err &>all >&2')).toEqual([
       'jest --ci',
       'tee log',
@@ -81,10 +81,10 @@ describe('parseShell: дерево команд скрипта', () => {
       '> jest',
       'echo done',
     ]);
-    expect(outline('cat <<A <<B\nтело а\nA\nтело б\nB\nnext')).toEqual(['cat', 'next']);
+    expect(outline('cat <<A <<B\nbody a\nA\nbody b\nB\nnext')).toEqual(['cat', 'next']);
   });
 
-  it('подстановки разбираются рекурсивно: $(…), обратные кавычки, ${…:-$(…)}, $((…)), <(…)', () => {
+  it('substitutions are parsed recursively: $(…), backquotes, ${…:-$(…)}, $((…)), <(…)', () => {
     expect(outline('echo $(a $(b)) `c` "${X:-$(d)}" $(( $(e) + 1 )) <(f) "$(g "h")"')).toEqual([
       'echo ?$(a $(b)) ?`c` ?"${X:-$(d)}" ?$(( $(e) + 1 )) ?<(f) ?"$(g "h")"',
       '> a ?$(b)',
@@ -97,7 +97,7 @@ describe('parseShell: дерево команд скрипта', () => {
     ]);
   });
 
-  it('составные команды: if/elif/else, циклы, case, функции, группы, подоболочки, [[ ]], (( ))', () => {
+  it('compound commands: if/elif/else, loops, case, functions, groups, subshells, [[ ]], (( ))', () => {
     expect(
       outline(
         [
@@ -158,7 +158,7 @@ describe('parseShell: дерево команд скрипта', () => {
     ]);
   });
 
-  it('ключевое слово — только на месте команды; присваивание — только перед командой', () => {
+  it('a keyword only in command position; an assignment only before a command', () => {
     expect(outline('echo done if then; A=1 B="x y" cmd C=2')).toEqual([
       'echo done if then',
       'A=1 B=x y cmd C=2',
@@ -166,34 +166,34 @@ describe('parseShell: дерево команд скрипта', () => {
   });
 
   it.each([
-    ["jest 'src", 'незакрытая одинарная кавычка'],
-    ['jest "src', 'незакрытая двойная кавычка'],
-    ['echo $(jest', 'незакрытая подстановка $('],
-    ['echo `jest', 'незакрытая обратная кавычка'],
-    ['echo ${X', 'незакрытая подстановка ${'],
-    ['cat <<EOF\nтело', 'незакрытый here-документ <<EOF'],
-    ['a )', 'лишняя )'],
-    ['if a; then b', 'нет elif или else или fi'],
-    ['for x in a; do b', 'нет done'],
-    ['case x in a) b', 'нет ;; или esac'],
-    ['{ a }', 'нет }'],
-    ['then a', 'неожиданное then'],
-    ['a && ', 'пустая команда'],
-    ['a > ;', 'нет цели перенаправления >'],
-    ['echo $((1 + 2)', 'ожидалось ))'],
-    ['echo $((1 + 2', 'незакрытое (('],
-  ])('не разобрано — отказ с причиной: %j', (script, reason) => {
+    ["jest 'src", 'unclosed single quote'],
+    ['jest "src', 'unclosed double quote'],
+    ['echo $(jest', 'unclosed substitution $('],
+    ['echo `jest', 'unclosed backquote'],
+    ['echo ${X', 'unclosed substitution ${'],
+    ['cat <<EOF\nbody', 'unclosed here-document <<EOF'],
+    ['a )', 'extra )'],
+    ['if a; then b', 'no elif or else or fi'],
+    ['for x in a; do b', 'no done'],
+    ['case x in a) b', 'no ;; or esac'],
+    ['{ a }', 'no }'],
+    ['then a', 'unexpected then'],
+    ['a && ', 'empty command'],
+    ['a > ;', 'no redirection target >'],
+    ['echo $((1 + 2)', 'expected ))'],
+    ['echo $((1 + 2', 'unclosed (('],
+  ])('not parsed is a refusal with a reason: %j', (script, reason) => {
     const parsed = parseShell(script);
     expect(parsed.ok).toBe(false);
     expect(parsed.ok ? '' : parsed.reason).toContain(reason);
   });
 
-  it('пустой скрипт и только комментарии — ноль команд, а не отказ', () => {
+  it('an empty script and only comments give zero commands, not a refusal', () => {
     expect(parseShell('')).toEqual({ ok: true, commands: [] });
-    expect(parseShell('# только комментарий\n\n  # ещё\n')).toEqual({ ok: true, commands: [] });
+    expect(parseShell('# only a comment\n\n  # more\n')).toEqual({ ok: true, commands: [] });
   });
 
-  it('номер строки команды — в тексте скрипта, с учётом продолжений и here-документов', () => {
+  it('the line number of a command is in the script text, taking continuations and here-documents into account', () => {
     const parsed = parseShell('a\nb \\\n c\ncat <<E\nx\nE\nd');
     expect(parsed.ok && parsed.commands.map((command) => command.line)).toEqual([1, 2, 4, 7]);
   });

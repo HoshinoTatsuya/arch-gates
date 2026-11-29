@@ -3,27 +3,27 @@ import { asTsSourceFile } from './as-ts-source-file';
 import { ts } from './typescript-api';
 
 /**
- * Имена сущностей верхнего уровня в файле: классы, интерфейсы, типы, enum'ы,
- * функции, пространства имён и каждая переменная/константа. Экспорт не
- * учитывается намеренно: приватный помощник рядом с классом — это вторая
- * сущность в файле, и правило «один файл — одна сущность» про неё тоже.
+ * Names of top-level entities in a file: classes, interfaces, types, enums,
+ * functions, namespaces and every variable/constant. Exports are deliberately
+ * not taken into account: a private helper next to a class is a second
+ * entity in the file, and the rule "one file, one entity" covers it too.
  *
- * `export default <выражение>` и `export = <выражение>` — тоже сущность
- * (`default:…`), если выражение не просто имя: объект, стрелка или вызов в
- * экспорте по умолчанию — код, у которого нет своего объявления. Прежний счёт
- * давал такому файлу НОЛЬ сущностей (в реальной эксплуатации клиент из трёх
- * функций `export default { a, b, c }` прошёл и храповик унаследованных слоёв,
- * и «одну сущность на файл»). `export default Имя` новой
- * сущности не вводит: имя объявлено в файле (и уже посчитано) или
- * импортировано — тогда это реэкспорт, и его судит import-style.spec.ts.
+ * `export default <expression>` and `export = <expression>` are an entity too
+ * (`default:…`) if the expression is not just a name: an object, an arrow or a call in
+ * a default export is code that has no declaration of its own. The former count
+ * gave such a file ZERO entities (in real use a client of three
+ * functions `export default { a, b, c }` passed both the ratchet of inherited layers
+ * and "one entity per file"). `export default Name` introduces no new
+ * entity: the name is declared in the file (and already counted) or
+ * imported, and then it is a re-export, judged by import-style.spec.ts.
  */
 export function listTopLevelDeclarations(parsed: ParsedSource): string[] {
   const sourceFile = asTsSourceFile(parsed);
   const names: string[] = [];
   /**
-   * Перегрузки — одна функция: сигнатуры `function f(a: string): void;` и
-   * реализация под одним именем — одна сущность. Прежде каждая сигнатура
-   * считалась отдельной, и функция с двумя перегрузками давала «три сущности».
+   * Overloads are one function: the signatures `function f(a: string): void;` and
+   * the implementation under one name are one entity. Previously each signature
+   * counted separately, and a function with two overloads gave "three entities".
    */
   const functions = new Set<string>();
 

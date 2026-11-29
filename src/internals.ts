@@ -1,7 +1,7 @@
 /**
- * Внутренние модули пакета — БЕЗ обещания стабильности: имя может
- * переименоваться или исчезнуть в любой версии. Для тестов и разбора; рабочий
- * код потребителя импортирует корень. Корень здесь реэкспортирован целиком.
+ * Internal modules of the package, WITHOUT a stability promise: a name may
+ * be renamed or disappear in any version. For tests and parsing; the consumer's
+ * production code imports the root. The root is re-exported here entirely.
  */
 
 export { findDeclaredMetrics } from './alerting/find-declared-metrics';

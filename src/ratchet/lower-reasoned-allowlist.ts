@@ -2,8 +2,8 @@ import type { ReasonedAllowlist } from '../types/reasoned-allowlist.type';
 import { lowerRatchet } from './lower-ratchet';
 
 /**
- * Понижение допущений с причинами: числа — только вниз (`lowerRatchet`),
- * причины сохраняются, записи с нулём уходят. Новых записей команда не вносит.
+ * Lowering of allowances with reasons: numbers only go down (`lowerRatchet`),
+ * reasons are kept, entries with zero go away. The command does not add new entries.
  */
 export function lowerReasonedAllowlist(
   allowlist: ReasonedAllowlist,

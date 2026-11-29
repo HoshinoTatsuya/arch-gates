@@ -1,7 +1,7 @@
 /**
- * Деление текста SQL по запятым верхнего уровня: вне скобок и вне
- * идентификаторов в двойных кавычках. Литералы к этому моменту уже вынуты
- * (splitSqlStatements), поэтому запятая в строке сюда не доходит.
+ * Splitting SQL text by top-level commas: outside parentheses and outside
+ * double-quoted identifiers. Literals have been taken out by now
+ * (splitSqlStatements), so a comma in a string does not get here.
  */
 export function splitTopLevelCommas(text: string): string[] {
   const parts: string[] = [];

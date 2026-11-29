@@ -4,10 +4,10 @@ import type { Pin } from './types/pin.type';
 import type { Reading } from './types/reading.type';
 
 /**
- * CircleCI (`.circleci/config.yml`): образы `docker: - image:` (мажор — как у
- * образов Dockerfile: `cimg/node:24.1`, `node:24`) и параметр `node-version`
- * орба node (`node/install`, `node/test`). Версия, которую не определить
- * (`lts`, `<< parameters.node >>`), — нарушение.
+ * CircleCI (`.circleci/config.yml`): images `docker: - image:` (the major as for
+ * Dockerfile images: `cimg/node:24.1`, `node:24`) and the `node-version` parameter of the
+ * node orb (`node/install`, `node/test`). A version that cannot be determined
+ * (`lts`, `<< parameters.node >>`) is a violation.
  */
 export function readCircleCi(
   paths: readonly string[],
@@ -22,7 +22,7 @@ export function readCircleCi(
     try {
       document = load(read(path));
     } catch (error) {
-      problems.push(`${path}: не разобран — ${failureText(error)}`);
+      problems.push(`${path}: not parsed — ${failureText(error)}`);
       continue;
     }
     const visit = (node: unknown): void => {
@@ -47,7 +47,7 @@ export function readCircleCi(
           const major = nodeMajorOf(value);
           if (major === null) {
             problems.push(
-              `${path}: node-version «${String(value)}» — версию не определить (нужен мажор числом)`,
+              `${path}: node-version "${String(value)}" — the version cannot be determined (a numeric major is needed)`,
             );
           } else {
             pins.push({ at: `${path}: node-version`, major });

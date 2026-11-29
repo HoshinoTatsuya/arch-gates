@@ -4,32 +4,36 @@ const throwing = (what: string) => () => {
   throw new Error(what);
 };
 
-describe('failureText: текст брошенного значения, который сам не бросает', () => {
+describe('failureText: the text of a thrown value, which does not throw itself', () => {
   it.each([
-    ['без прототипа', Object.create(null), '[object Object]'],
-    ['без прототипа с message', Object.assign(Object.create(null), { message: 'причина' }), 'причина'],
-    ['с бросающим toString', { toString: throwing('toString') }, '[object Object]'],
-    ['с бросающим Symbol.toPrimitive', { [Symbol.toPrimitive]: throwing('toPrimitive') }, '[object Object]'],
+    ['without a prototype', Object.create(null), '[object Object]'],
+    ['without a prototype, with message', Object.assign(Object.create(null), { message: 'cause' }), 'cause'],
+    ['with a throwing toString', { toString: throwing('toString') }, '[object Object]'],
     [
-      'Error с бросающим геттером message',
+      'with a throwing Symbol.toPrimitive',
+      { [Symbol.toPrimitive]: throwing('toPrimitive') },
+      '[object Object]',
+    ],
+    [
+      'Error with a throwing message getter',
       Object.defineProperty(new Error('x'), 'message', { get: throwing('getter') }),
       '[object Error]',
     ],
-    ['обычная Error — её message, как прежде', new TypeError('сломано'), 'сломано'],
+    ['a plain Error gives its message, as before', new TypeError('broken'), 'broken'],
     [
-      'Error с нестроковым message — «Имя: сообщение»',
+      'Error with a non-string message gives "Name: message"',
       Object.assign(new Error(), { message: 42 }),
       'Error: 42',
     ],
-    ['строка', 'текст', 'текст'],
-    ['число', 7, '7'],
+    ['string', 'text', 'text'],
+    ['number', 7, '7'],
     ['undefined', undefined, 'undefined'],
     ['null', null, 'null'],
   ])('%s', (_label, value, expected) => {
     expect(failureText(value)).toBe(expected);
   });
 
-  it('Proxy, у которого бросает всё, — заглушка, а не исключение', () => {
+  it('a Proxy where everything throws gives a placeholder, not an exception', () => {
     const hostile = new Proxy(
       {},
       {
@@ -37,6 +41,6 @@ describe('failureText: текст брошенного значения, кот�
         getPrototypeOf: throwing('getPrototypeOf'),
       },
     );
-    expect(failureText(hostile)).toBe('[значение без текста]');
+    expect(failureText(hostile)).toBe('[value without text]');
   });
 });

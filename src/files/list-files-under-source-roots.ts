@@ -8,14 +8,14 @@ import { normalizeDir } from './normalize-dir';
 import { toPosixRelative } from './to-posix-relative';
 
 /**
- * Пути (относительно корня, через `/`) файлов под каталогами исходников (по умолчанию `src`),
- * которые принимает `accept` (по пути от корня), кроме `node_modules` на любой
- * глубине и каталогов `excludeDirs`; выборка — обходом каталогов или из git
- * (`selection`). Отсортированы: порядок находок не зависит от файловой системы.
+ * Paths (relative to the root, with `/`) of files under the source directories (by default `src`)
+ * that `accept` takes (by the path from the root), except `node_modules` at any
+ * depth and the `excludeDirs` directories; the sample comes from a directory walk or from git
+ * (`selection`). Sorted: the order of findings does not depend on the file system.
  *
- * Каталог исходников, которого нет, — отказ, а не пустая выборка: опечатка в
- * конфиге иначе выключила бы все гейты разом, а «нарушений ноль» на пустой
- * выборке неотличимо от исправного дерева.
+ * A missing source directory is a refusal, not an empty sample: a typo in the
+ * config would otherwise switch off all gates at once, and "zero violations" on an empty
+ * sample is indistinguishable from a healthy tree.
  */
 export function listFilesUnderSourceRoots(config: ArchConfig, accept: (file: string) => boolean): string[] {
   const excluded = new Set((config.excludeDirs ?? []).map(normalizeDir));
@@ -35,12 +35,12 @@ export function listFilesUnderSourceRoots(config: ArchConfig, accept: (file: str
   const roots = config.sourceRoots ?? ['src'];
   for (const sourceRoot of roots) {
     if (!existsSync(join(config.root, sourceRoot))) {
-      throw new Error(`каталог исходников ${sourceRoot} не найден под ${config.root}`);
+      throw new Error(`source directory ${sourceRoot} not found under ${config.root}`);
     }
   }
   if (config.selection === 'git') {
     if (!isInsideGitWorkTree(config.root)) {
-      throw new Error(`${config.root}: selection 'git', а рабочего дерева git нет`);
+      throw new Error(`${config.root}: selection 'git', but there is no git work tree`);
     }
     const prefixes = roots.map((root) => {
       const dir = normalizeDir(root);

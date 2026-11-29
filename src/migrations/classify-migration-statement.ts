@@ -10,26 +10,26 @@ import { sqlObjectName } from './sql-object-name';
 import { SQL_QUALIFIED_NAME_PATTERN } from './sql-qualified-name-pattern.constant';
 
 /**
- * Классификация оператора миграции по тексту без литералов (`masked` из
+ * Classification of a migration statement by its text without literals (`masked` from
  * splitSqlStatements).
  *
- * Список форм ЗАКРЫТЫЙ в обе стороны: известные аддитивные формы, известные
- * формы, требующие причины, и всё остальное — `unclassified`. Незнакомый
- * оператор не считается безопасным: иначе новая форма удаления (`ALTER TABLE …
- * SET SCHEMA`, `TRUNCATE`, `UPDATE` без условия) проходила бы гейт молча.
- * Научить классификатор новой форме — правка этого файла и его спеки, а не
- * запись в allowlist.
+ * The list of forms is CLOSED in both directions: known additive forms, known
+ * forms that require a reason, and everything else is `unclassified`. An unknown
+ * statement is not considered safe: otherwise a new form of removal (`ALTER TABLE …
+ * SET SCHEMA`, `TRUNCATE`, `UPDATE` without a condition) would pass the gate silently.
+ * Teaching the classifier a new form is an edit of this file and its spec, not
+ * an allowlist entry.
  *
- * Формы: `createdTables`, `CREATE [OR REPLACE] FUNCTION|PROCEDURE`, `DROP
+ * Forms: `createdTables`, `CREATE [OR REPLACE] FUNCTION|PROCEDURE`, `DROP
  * FUNCTION|PROCEDURE`, `CREATE [OR REPLACE] VIEW`, `CREATE MATERIALIZED VIEW`,
  * `CREATE TABLE … AS`, `CREATE INDEX CONCURRENTLY`, `DROP INDEX CONCURRENTLY`,
- * `CREATE UNIQUE INDEX` (на существующей таблице — находка),
- * сид `INSERT … ON CONFLICT DO NOTHING`, `SET LOCAL` из закрытого списка,
- * пороги автовакуума, `DELETE` и `WITH … DELETE`.
+ * `CREATE UNIQUE INDEX` (on an existing table it is a finding),
+ * a seed `INSERT … ON CONFLICT DO NOTHING`, `SET LOCAL` from the closed list,
+ * autovacuum thresholds, `DELETE` and `WITH … DELETE`.
  *
- * `createdTables` — таблицы, созданные раньше в этой же миграции
- * (createdTableOf по её предыдущим операторам): ограничение на них прежнюю
- * версию приложения не задевает.
+ * `createdTables` are the tables created earlier in the same migration
+ * (createdTableOf over its previous statements): a constraint on them does not
+ * affect the previous version of the application.
  */
 export function classifyMigrationStatement(
   masked: string,
@@ -45,12 +45,12 @@ export function classifyMigrationStatement(
     return { kind: 'classified', findings: [{ operation: 'DO', object: '' }] };
   }
 
-  // Функция и процедура. Тело к этому моменту вынуто (`AS $body$`), поэтому
-  // форма распознаётся по заголовку. Голый CREATE аддитивен: объекта ещё нет,
-  // прежняя версия его не вызывает, а существующий уронит миграцию громко
-  // («already exists»). OR REPLACE — находка: он МОЛЧА меняет тело живой
-  // функции или процедуры, а индексы по выражениям на IMMUTABLE-функции
-  // остаются посчитанными старым телом, пока их не перестроят.
+  // Function and procedure. The body has been taken out by now (`AS $body$`), so
+  // the form is recognised by its header. A bare CREATE is additive: the object does not
+  // exist yet, the previous version does not call it, and an existing one fails the migration loudly
+  // ("already exists"). OR REPLACE is a finding: it SILENTLY changes the body of a live
+  // function or procedure, and indexes on expressions over IMMUTABLE functions
+  // stay computed by the old body until they are rebuilt.
   const createRoutine = test(String.raw`CREATE (OR REPLACE )?(FUNCTION|PROCEDURE) (${qname}) ?\(.*\) .+`);
   if (createRoutine !== null) {
     if (createRoutine[1] === undefined) {
@@ -59,14 +59,14 @@ export function classifyMigrationStatement(
     const operation = `REPLACE ${(createRoutine[2] ?? '').toUpperCase()}` as ReviewedMigrationOperation;
     const object = sqlObjectName(createRoutine[3] ?? '');
     return object === null
-      ? { kind: 'unclassified', reason: `${operation}: имя не разобрано — «${statement}»` }
+      ? { kind: 'unclassified', reason: `${operation}: name not parsed — "${statement}"` }
       : { kind: 'classified', findings: [{ operation, object }] };
   }
 
-  // Удаление функции или процедуры: прежняя версия, которая её вызывает,
-  // получает «does not exist». Объект — имя без списка аргументов: перегрузки
-  // одного имени покрывает одна запись (причина пишется про функцию, а не про
-  // сигнатуру).
+  // Dropping a function or procedure: the previous version that calls it
+  // gets "does not exist". The object is the name without the argument list: overloads
+  // of one name are covered by one entry (the reason is written about the function, not about
+  // a signature).
   const dropRoutine = test(String.raw`DROP (FUNCTION|PROCEDURE) (?:IF EXISTS )?(.+?)(?: CASCADE| RESTRICT)?`);
   if (dropRoutine !== null) {
     const operation = `DROP ${(dropRoutine[1] ?? '').toUpperCase()}` as ReviewedMigrationOperation;
@@ -77,41 +77,41 @@ export function classifyMigrationStatement(
     });
     const objects = names.filter((name): name is string => name !== null);
     return objects.length === 0 || objects.length !== names.length
-      ? { kind: 'unclassified', reason: `${operation}: имена не разобраны — «${statement}»` }
+      ? { kind: 'unclassified', reason: `${operation}: names not parsed — "${statement}"` }
       : { kind: 'classified', findings: objects.map((object) => ({ operation, object })) };
   }
 
-  // Представление. Голое CREATE VIEW аддитивно: объекта нет, прежняя версия
-  // его не читает, при создании запрос не исполняется. OR REPLACE — находка:
-  // прежняя версия, читающая представление, молча получает другой результат.
+  // View. A bare CREATE VIEW is additive: the object does not exist, the previous version
+  // does not read it, and the query is not executed on creation. OR REPLACE is a finding:
+  // the previous version reading the view silently gets a different result.
   const replaceView = test(String.raw`CREATE OR REPLACE (?:RECURSIVE )?VIEW (${qname}) .+`);
   if (replaceView !== null) {
     const object = sqlObjectName(replaceView[1] ?? '');
     return object === null
-      ? { kind: 'unclassified', reason: `REPLACE VIEW: имя не разобрано — «${statement}»` }
+      ? { kind: 'unclassified', reason: `REPLACE VIEW: name not parsed — "${statement}"` }
       : { kind: 'classified', findings: [{ operation: 'REPLACE VIEW', object }] };
   }
 
-  // Новая таблица из запроса и материализованное представление аддитивны (под
-  // запросом — только чтение исходных таблиц), но запрос ИСПОЛНЯЕТСЯ при
-  // создании: запись в живые строки внутри него (CTE с UPDATE, DELETE) делает
-  // форму незнакомой. `EXECUTE` вместо запроса — тоже незнакомая форма.
+  // A new table from a query and a materialized view are additive (under the
+  // query there is only reading of source tables), but the query IS EXECUTED on
+  // creation: a write to live rows inside it (a CTE with UPDATE, DELETE) makes
+  // the form unknown. `EXECUTE` instead of a query is an unknown form too.
   const query = String.raw`AS \(?(?:SELECT|TABLE|VALUES|WITH)\b.*`;
   if (
     test(String.raw`CREATE TABLE (?:IF NOT EXISTS )?${qname}(?: ?\([^()]*\))? ${query}`) ||
     test(String.raw`CREATE MATERIALIZED VIEW (?:IF NOT EXISTS )?${qname}(?: ?\([^()]*\))?(?: .+?)? ${query}`)
   ) {
     return new RegExp(String.raw`\b(?:${DATA_MODIFYING_KEYWORDS.join('|')})\b`, 'i').test(statement)
-      ? { kind: 'unclassified', reason: `запрос создания объекта пишет в строки — «${statement}»` }
+      ? { kind: 'unclassified', reason: `object creation query writes to rows — "${statement}"` }
       : { kind: 'classified', findings: [] };
   }
 
-  // Уникальный индекс на СУЩЕСТВУЮЩЕЙ таблице — то же сужение, что `ADD
-  // CONSTRAINT … UNIQUE`: вставка прежней версии, повторяющая значение,
-  // начинает отказывать (а на строках-дублях построение падает посреди
-  // выкатки). CONCURRENTLY снимает блокировку записи, но не сужение. На
-  // таблице, созданной той же миграцией, — аддитивно. Объект — `таблица.индекс`,
-  // как у ограничений.
+  // A unique index on an EXISTING table is the same narrowing as `ADD
+  // CONSTRAINT … UNIQUE`: an insert of the previous version that repeats a value
+  // starts failing (and on duplicate rows the build fails in the middle of the
+  // rollout). CONCURRENTLY removes the write lock, but not the narrowing. On a
+  // table created by the same migration it is additive. The object is `table.index`,
+  // as with constraints.
   const uniqueIndex = test(
     String.raw`CREATE UNIQUE INDEX (?:CONCURRENTLY )?(?:IF NOT EXISTS )?(${ident}) ON (?:ONLY )?(${qname}) .+`,
   );
@@ -119,7 +119,7 @@ export function classifyMigrationStatement(
     const index = sqlObjectName(uniqueIndex[1] ?? '');
     const table = sqlObjectName(uniqueIndex[2] ?? '');
     if (index === null || table === null) {
-      return { kind: 'unclassified', reason: `CREATE UNIQUE INDEX: имя не разобрано — «${statement}»` };
+      return { kind: 'unclassified', reason: `CREATE UNIQUE INDEX: name not parsed — "${statement}"` };
     }
     return createdTables.has(table)
       ? { kind: 'classified', findings: [] }
@@ -130,9 +130,9 @@ export function classifyMigrationStatement(
     test(String.raw`CREATE EXTENSION (?:IF NOT EXISTS )?${ident}(?: WITH SCHEMA ${ident})?`) ||
     test(String.raw`CREATE TYPE ${qname} AS ENUM ?\(.*\)`) ||
     test(String.raw`CREATE TABLE (?:IF NOT EXISTS )?${qname} ?\(.*\)`) ||
-    // CONCURRENTLY строит индекс, не блокируя запись (в транзакции мигратора
-    // Postgres его не исполнит — отказ громкий). Имя индекса — без схемы: так
-    // требует грамматика Postgres, индекс живёт в схеме своей таблицы.
+    // CONCURRENTLY builds the index without blocking writes (in the migrator transaction
+    // Postgres will not execute it — the refusal is loud). The index name has no schema: the
+    // Postgres grammar requires that, the index lives in the schema of its table.
     test(
       String.raw`CREATE (?:UNIQUE )?INDEX (?:CONCURRENTLY )?(?:IF NOT EXISTS )?${ident} ON (?:ONLY )?${qname} .+`,
     ) ||
@@ -143,20 +143,20 @@ export function classifyMigrationStatement(
     return { kind: 'classified', findings: [] };
   }
 
-  // Параметр на время транзакции мигратора (память сортировки построения
-  // индекса) — только из закрытого списка (MIGRATION_TRANSACTION_SETTINGS);
-  // голый SET остался бы в сеансе.
+  // A parameter for the duration of the migrator transaction (sort memory of an index
+  // build) — only from the closed list (MIGRATION_TRANSACTION_SETTINGS);
+  // a bare SET would stay in the session.
   if (test(String.raw`SET LOCAL (?:${MIGRATION_TRANSACTION_SETTINGS.join('|')}) (?:=|TO) (?:''|[0-9]+)`)) {
     return { kind: 'classified', findings: [] };
   }
 
-  // Сид строк: INSERT, который на конфликте НЕ ДЕЛАЕТ НИЧЕГО, аддитивен —
-  // существующую строку он не трогает (её значение, возможно уже правленное
-  // руками или админкой, остаётся), новую добавляет. Форма узкая намеренно:
-  // `ON CONFLICT … DO UPDATE` перезаписывает живые строки, INSERT без ON
-  // CONFLICT на занятом ключе роняет миграцию — оба остаются незнакомыми.
-  // Строки к этому моменту вынуты (`''`), поэтому `DO NOTHING` в конце — слова
-  // оператора, а не значения.
+  // Row seed: an INSERT that DOES NOTHING on conflict is additive —
+  // it does not touch an existing row (its value, possibly already edited
+  // by hand or through an admin panel, stays), and adds a new one. The form is narrow on purpose:
+  // `ON CONFLICT … DO UPDATE` overwrites live rows, an INSERT without ON
+  // CONFLICT on a taken key fails the migration — both stay unknown.
+  // Strings have been taken out by now (`''`), so `DO NOTHING` at the end is words
+  // of the statement, not values.
   if (
     test(
       String.raw`INSERT INTO ${qname} ?\(.*\) (?:VALUES|SELECT) .+ ON CONFLICT(?: ?\([^()]*\))? DO NOTHING`,
@@ -165,17 +165,17 @@ export function classifyMigrationStatement(
     return { kind: 'classified', findings: [] };
   }
 
-  // Удаление строк: DELETE и CTE с DELETE (перенос в архив — `WITH moved AS
-  // (DELETE … RETURNING …) INSERT INTO архив …`). Требует причины. Внутри WITH
-  // знакомы только DELETE и INSERT (аддитивен); UPDATE, TRUNCATE, MERGE и
-  // `ON CONFLICT … DO UPDATE` перезаписывают живые строки — форма незнакомая.
-  // WITH без DELETE — тоже: просто чтение миграции не нужно, а скрытую запись
-  // классификатор обязан увидеть, а не пропустить.
+  // Row deletion: DELETE and a CTE with DELETE (moving to an archive — `WITH moved AS
+  // (DELETE … RETURNING …) INSERT INTO archive …`). Requires a reason. Inside WITH
+  // only DELETE and INSERT (additive) are known; UPDATE, TRUNCATE, MERGE and
+  // `ON CONFLICT … DO UPDATE` overwrite live rows — the form is unknown.
+  // WITH without DELETE is unknown too: a plain read is not needed in a migration, and a hidden write
+  // the classifier must see, not let through.
   if (/^(?:DELETE FROM|WITH) /i.test(statement)) {
     if (/\b(?:UPDATE|TRUNCATE|MERGE)\b/i.test(statement)) {
       return {
         kind: 'unclassified',
-        reason: `запись поверх живых строк (UPDATE/TRUNCATE/MERGE) — «${statement}»`,
+        reason: `write over live rows (UPDATE/TRUNCATE/MERGE) — "${statement}"`,
       };
     }
     const names = [
@@ -183,12 +183,12 @@ export function classifyMigrationStatement(
     ].map((match) => sqlObjectName(match[1] ?? ''));
     const tables = names.filter((name): name is string => name !== null);
     return tables.length === 0 || tables.length !== names.length
-      ? { kind: 'unclassified', reason: `DELETE: таблица не разобрана — «${statement}»` }
+      ? { kind: 'unclassified', reason: `DELETE: table not parsed — "${statement}"` }
       : { kind: 'classified', findings: tables.map((object) => ({ operation: 'DELETE' as const, object })) };
   }
 
-  // `DROP INDEX CONCURRENTLY` — то же удаление индекса, только без блокировки
-  // записи: находка DROP INDEX, а не незнакомая форма.
+  // `DROP INDEX CONCURRENTLY` is the same index removal, only without a write
+  // lock: a DROP INDEX finding, not an unknown form.
   const drop = test(
     String.raw`DROP (TABLE|TYPE|INDEX|VIEW|MATERIALIZED VIEW|SEQUENCE|EXTENSION|SCHEMA|DOMAIN)(?:(?<=INDEX) CONCURRENTLY)? (?:IF EXISTS )?(.+?)(?: CASCADE| RESTRICT)?`,
   );
@@ -197,7 +197,7 @@ export function classifyMigrationStatement(
     const names = splitTopLevelCommas(drop[2] ?? '').map(sqlObjectName);
     const objects = names.filter((name): name is string => name !== null);
     return objects.length === 0 || objects.length !== names.length
-      ? { kind: 'unclassified', reason: `${operation}: имена не разобраны — «${statement}»` }
+      ? { kind: 'unclassified', reason: `${operation}: names not parsed — "${statement}"` }
       : { kind: 'classified', findings: objects.map((object) => ({ operation, object })) };
   }
 
@@ -207,7 +207,7 @@ export function classifyMigrationStatement(
   if (renameObject !== null) {
     const object = sqlObjectName(renameObject[1] ?? '');
     return object === null
-      ? { kind: 'unclassified', reason: `RENAME: имя не разобрано — «${statement}»` }
+      ? { kind: 'unclassified', reason: `RENAME: name not parsed — "${statement}"` }
       : { kind: 'classified', findings: [{ operation: 'RENAME', object }] };
   }
 
@@ -215,7 +215,7 @@ export function classifyMigrationStatement(
   if (alterTable !== null) {
     const table = sqlObjectName(alterTable[1] ?? '');
     if (table === null) {
-      return { kind: 'unclassified', reason: `ALTER TABLE: таблица не разобрана — «${statement}»` };
+      return { kind: 'unclassified', reason: `ALTER TABLE: table not parsed — "${statement}"` };
     }
     const findings: Array<{ operation: ReviewedMigrationOperation; object: string }> = [];
     for (const action of splitTopLevelCommas(alterTable[2] ?? '')) {
@@ -228,5 +228,5 @@ export function classifyMigrationStatement(
     return { kind: 'classified', findings };
   }
 
-  return { kind: 'unclassified', reason: `форма оператора не известна гейту — «${statement}»` };
+  return { kind: 'unclassified', reason: `statement form is not known to the gate — "${statement}"` };
 }

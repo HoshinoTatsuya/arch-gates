@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 
 import type { JournaledMigration } from '../types/journaled-migration.type';
 
-/** То, что `readMigrationFiles` drizzle-orm отдаёт на миграцию (поля, которые читает гейт). */
+/** What drizzle-orm's `readMigrationFiles` returns per migration (the fields the gate reads). */
 interface MigratorFile {
   readonly sql: readonly string[];
   readonly hash: string;
@@ -12,11 +12,11 @@ interface MigratorFile {
 }
 
 /**
- * `readMigrationFiles` того drizzle-orm, который разрешается от `from`: по
- * умолчанию — от каталога миграций, то есть ТОТ ЖЕ модуль, которым миграции
- * читает мигратор проекта. Своей копии drizzle-orm у библиотеки нет: вторая
- * версия резала бы куски по своим правилам. Загрузка ленивая: проект без
- * drizzle импортирует библиотеку и не падает на этом.
+ * `readMigrationFiles` of the drizzle-orm that resolves from `from`: by
+ * default from the migrations directory, that is THE SAME module with which the project's
+ * migrator reads migrations. The library has no copy of drizzle-orm of its own: a second
+ * version would cut chunks by its own rules. Loading is lazy: a project without
+ * drizzle imports the library and does not fail on it.
  */
 const loadReadMigrationFiles = (from: string): ((config: { migrationsFolder: string }) => unknown) => {
   const requireFrom = createRequire(join(resolve(from), 'package.json'));
@@ -26,7 +26,7 @@ const loadReadMigrationFiles = (from: string): ((config: { migrationsFolder: str
       ? migrator.readMigrationFiles
       : undefined;
   if (typeof read !== 'function') {
-    throw new Error(`drizzle-orm/migrator от ${from}: нет функции readMigrationFiles`);
+    throw new Error(`drizzle-orm/migrator from ${from}: no readMigrationFiles function`);
   }
   return read as (config: { migrationsFolder: string }) => unknown;
 };
@@ -43,22 +43,22 @@ const isMigratorFile = (file: unknown): file is MigratorFile =>
   typeof file.folderMillis === 'number';
 
 /**
- * Миграции в порядке журнала — прочитанные ТЕМ ЖЕ `readMigrationFiles`, которым
- * их читает мигратор: хеш, `when` и нарезка на куски у гейтов не расходятся с
- * тем, что уедет в базу.
+ * Migrations in journal order — read by THE SAME `readMigrationFiles` with which
+ * the migrator reads them: the hash, `when` and the cutting into chunks in the gates do not drift from
+ * what goes to the database.
  *
- * Тег `readMigrationFiles` не отдаёт, поэтому журнал читается ещё раз ради тегов.
- * Журнал, форму которого разбор не знает, — отказ, а не пустой список: «миграций
- * нет» и «журнал не разобран» гейтам надо различать.
+ * `readMigrationFiles` does not return the tag, so the journal is read once more for the tags.
+ * A journal whose shape the parser does not know is a refusal, not an empty list: "no
+ * migrations" and "journal not parsed" have to be distinguished by the gates.
  *
- * Тег приписывается миграции по позиции, и позиция СВЕРЯЕТСЯ: `when` записи
- * журнала обязан совпасть с `folderMillis` миграции под тем же номером. Иной
- * drizzle-orm, читающий журнал не по порядку записей (сортировка, пропуск),
- * дал бы теги чужим SQL — и запись allowlist разрешала бы не ту миграцию.
- * Расхождение — отказ.
+ * The tag is attributed to a migration by position, and the position IS CHECKED: the `when` of a journal
+ * entry must equal the `folderMillis` of the migration under the same number. A different
+ * drizzle-orm that reads the journal out of entry order (sorting, skipping)
+ * would give tags to other SQL — and an allowlist entry would allow the wrong migration.
+ * A mismatch is a refusal.
  *
- * `drizzleFrom` — каталог, от которого разрешается drizzle-orm (по умолчанию —
- * каталог миграций; иной нужен, если миграции лежат вне пакета с drizzle).
+ * `drizzleFrom` is the directory from which drizzle-orm is resolved (by default the
+ * migrations directory; another one is needed if the migrations lie outside the package with drizzle).
  */
 export function readJournaledMigrations(
   migrationsFolder: string,
@@ -69,15 +69,15 @@ export function readJournaledMigrations(
     typeof journal === 'object' && journal !== null && 'entries' in journal ? journal.entries : null;
 
   if (!Array.isArray(entries)) {
-    throw new Error('meta/_journal.json: нет массива entries');
+    throw new Error('meta/_journal.json: no entries array');
   }
 
   const journaled = entries.map((entry: unknown, index) => {
     if (typeof entry !== 'object' || entry === null || !('tag' in entry) || typeof entry.tag !== 'string') {
-      throw new Error(`meta/_journal.json: запись ${index} без строкового tag`);
+      throw new Error(`meta/_journal.json: entry ${index} without a string tag`);
     }
     if (!('when' in entry) || typeof entry.when !== 'number') {
-      throw new Error(`meta/_journal.json: запись ${index} без числового when`);
+      throw new Error(`meta/_journal.json: entry ${index} without a numeric when`);
     }
     return { tag: entry.tag, when: entry.when };
   });
@@ -87,16 +87,16 @@ export function readJournaledMigrations(
   });
 
   if (!Array.isArray(files) || !files.every(isMigratorFile)) {
-    throw new Error('readMigrationFiles вернул миграции незнакомой формы');
+    throw new Error('readMigrationFiles returned migrations of an unknown shape');
   }
   if (files.length !== journaled.length) {
-    throw new Error(`журнал: ${journaled.length} записей, мигратор прочитал ${files.length} миграций`);
+    throw new Error(`journal: ${journaled.length} entries, the migrator read ${files.length} migrations`);
   }
   for (const [index, file] of files.entries()) {
     const entry = journaled[index];
     if (entry?.when !== file.folderMillis) {
       throw new Error(
-        `журнал и мигратор разошлись на позиции ${index}: запись ${entry?.tag} (when ${entry?.when}), миграция мигратора с folderMillis ${file.folderMillis}`,
+        `journal and migrator diverged at position ${index}: entry ${entry?.tag} (when ${entry?.when}), migrator migration with folderMillis ${file.folderMillis}`,
       );
     }
   }

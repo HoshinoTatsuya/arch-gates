@@ -1,7 +1,7 @@
 import type { ProgramCall } from './program-call.type';
 import type { UnresolvedCall } from './unresolved-call.type';
 
-/** Вызовы искомых программ в скрипте. Скрипт не разобран — `ok: false` с причиной. */
+/** Calls of the sought programs in a script. A script that is not parsed gives `ok: false` with a reason. */
 export type ProgramCalls =
   | {
       readonly ok: true;

@@ -5,17 +5,17 @@ import { findEmptyDirectories } from '../fs/find-empty-directories';
 import type { ArchConfig } from '../types/arch-config.type';
 
 /**
- * Пустых каталогов под каталогами исходников нет. git пустой каталог не
- * хранит — его не видно ни в диффе, ни в ревью; худший такой рудимент —
- * ПУСТАЯ копия раскладки живого модуля рядом с настоящей. Списка исключений
- * нет намеренно: если каталог обязан быть пустым, это не исходники.
+ * There are no empty directories under the source directories. git does not store an empty
+ * directory — it is visible neither in a diff nor in a review; the worst such leftover is
+ * an EMPTY copy of the layout of a live module next to the real one. There is
+ * deliberately no exclusion list: if a directory must be empty, it is not sources.
  *
- * `respectExcludeDirs` (0.5.0, по умолчанию выключено): каталоги
- * `ArchConfig.excludeDirs` не обходятся и здесь — та же раскладка, что у
- * выборки файлов, без второго `ArchConfig` под это правило. По умолчанию
- * прежний ответ: vendored-каталог судится и тут (пустой каталог в нём — тоже
- * локальный осадок), и включение исключения — решение проекта, а не тихая
- * смена вердикта при обновлении библиотеки.
+ * `respectExcludeDirs` (0.5.0, off by default): the directories of
+ * `ArchConfig.excludeDirs` are not walked here either — the same layout as for
+ * the file sample, without a second `ArchConfig` for this rule. By default
+ * the previous answer: a vendored directory is judged here too (an empty directory in it is also
+ * local sediment), and enabling the exclusion is the project's decision, not a silent
+ * change of verdict on a library update.
  */
 export function evaluateEmptyDirectories(
   config: ArchConfig,

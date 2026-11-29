@@ -2,29 +2,29 @@ import type { DestructiveMigrationFinding } from './destructive-migration-findin
 import type { JournaledMigration } from './journaled-migration.type';
 
 /**
- * Итог гейта разрушающего DDL. Каждое поле — отдельное утверждение спеки
- * потомка; пороги выборки (`migrations.length`, `statementCount`,
- * `findings.length`, `allowed.length`) проект держит у себя: пустой каталог
- * миграций даёт нули, а не ошибку, и «нарушений нет» на нём неотличимо от
- * исправного дерева.
+ * The result of the destructive DDL gate. Each field is a separate assertion of the
+ * consumer's spec; the sample floors (`migrations.length`, `statementCount`,
+ * `findings.length`, `allowed.length`) are kept by the project: an empty migrations
+ * directory gives zeros, not an error, and "no violations" on it is indistinguishable from
+ * a correct tree.
  */
 export interface DestructiveMigrationsReport {
-  /** Журнал или мигратор не прочитаны — текст отказа; иначе null. */
+  /** The journal or the migrator was not read — the refusal text; otherwise null. */
   readonly readFailure: string | null;
   readonly migrations: readonly JournaledMigration[];
-  /** Сколько операторов разобрано во всех кусках всех миграций. */
+  /** How many statements were parsed in all chunks of all migrations. */
   readonly statementCount: number;
   readonly findings: readonly DestructiveMigrationFinding[];
-  /** Ключи записей allowlist (`миграция · операция · объект`), по одному на объект. */
+  /** Keys of the allowlist entries (`migration · operation · object`), one per object. */
   readonly allowed: readonly string[];
-  /** Оператор, который не разобран или не классифицирован. allowlist его не покрывает. */
+  /** A statement that was not parsed or not classified. The allowlist does not cover it. */
   readonly unclassified: readonly string[];
-  /** Находки без записи в allowlist — с подсказкой, что делать. */
+  /** Findings without an allowlist entry — with a hint on what to do. */
   readonly missing: readonly string[];
-  /** Записи allowlist, которым не соответствует ни одна находка. */
+  /** Allowlist entries that no finding matches. */
   readonly stale: readonly string[];
-  /** Ключи, записанные в allowlist больше одного раза. */
+  /** Keys written in the allowlist more than once. */
   readonly repeated: readonly string[];
-  /** Записи не той формы: миграции нет в журнале, операция не известна, объектов нет, причина короче порога. */
+  /** Entries of the wrong shape: the migration is not in the journal, the operation is not known, no objects, a reason shorter than the threshold. */
   readonly invalid: readonly string[];
 }

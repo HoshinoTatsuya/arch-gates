@@ -1,12 +1,12 @@
 import { loadTypescript } from './load-typescript';
 
 /**
- * Компилятор, загруженный один раз на процесс (`loadTypescript`): узлы
- * разбора и константы `SyntaxKind` обязаны быть одного компилятора — номера
- * видов узлов у версий различаются. Загрузка ленивая: проект, которому нужны
- * только правила без разбора TypeScript (миграции, пол Node, пустые каталоги),
- * импортирует пакет и без компилятора. Отказ не запоминается: поставивший
- * компилятор получит его при следующем вызове.
+ * The compiler loaded once per process (`loadTypescript`): parse nodes
+ * and `SyntaxKind` constants must belong to one compiler, since node kind
+ * numbers differ between versions. Loading is lazy: a project that needs
+ * only the rules without TypeScript parsing (migrations, Node floor, empty directories)
+ * imports the package even without a compiler. A refusal is not remembered: whoever installs
+ * the compiler gets it on the next call.
  */
 export const loadedTypescript = (() => {
   let engine: ReturnType<typeof loadTypescript> | undefined;

@@ -1,4 +1,4 @@
-/** Вид файла, в котором закрепляют версию Node. */
+/** The kind of a file in which the Node version is pinned. */
 export type NodePinFileKind =
   | 'dockerfile'
   | 'compose'

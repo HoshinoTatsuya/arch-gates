@@ -1,8 +1,8 @@
 /**
- * Начало скрипта для ОТДЕЛЬНОГО процесса node, который подключает исходники
- * пакета (`.ts`) напрямую: TypeScript транспилируется на лету компилятором
- * из devDependencies. Нужен там, где исход виден только целому процессу —
- * например, предупреждение Node, которое печатается один раз на процесс.
+ * The beginning of a script for a SEPARATE node process that loads the package's sources
+ * (`.ts`) directly: TypeScript is transpiled on the fly by the compiler
+ * from devDependencies. Needed where the outcome is visible only to a whole process —
+ * for example, a Node warning that is printed once per process.
  */
 export const tsSourcePreamble = (): string => `
 const __ts = require(${JSON.stringify(require.resolve('typescript'))});

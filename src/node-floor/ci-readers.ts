@@ -6,7 +6,7 @@ import type { Document } from './types/document.type';
 import type { Pin } from './types/pin.type';
 import type { Reading } from './types/reading.type';
 
-/** Разбор закреплений Node: GitLab CI. Часть `nodeFloorReaders`. */
+/** Parsing of Node pins: GitLab CI. Part of `nodeFloorReaders`. */
 export function ciReaders({
   NODE_COMMANDS,
   NODE_IMAGE_IN_TEXT,
@@ -27,11 +27,11 @@ export function ciReaders({
 > &
   Pick<ReturnType<typeof commonReaders>, 'describeError' | 'isDocument'>) {
   /**
-   * Переменные имени образа, которыми CI собирает образ из Dockerfile репозитория:
+   * Image name variables with which CI builds an image from the repository's Dockerfile:
    * `-t "$IMAGE_NAME:$VERSION" … -f Dockerfile`.
-   * Образ ВМ в compose — `${IMAGE_NAME}@${IMAGE_DIGEST}`: его Node — Node
-   * стадий этого Dockerfile, которые гейт проверяет отдельно. Переменная, которой
-   * CI ничего не собирает, по-прежнему отказ: её образ не определить.
+   * A VM image in compose is `${IMAGE_NAME}@${IMAGE_DIGEST}`: its Node is the Node of the
+   * stages of this Dockerfile, which the gate checks separately. A variable with which
+   * CI builds nothing is still a refusal: its image cannot be determined.
    */
   const builtImageVariables = (ciText: string, dockerfiles: readonly string[]): string[] =>
     ciText
@@ -40,14 +40,14 @@ export function ciReaders({
       .flatMap((line) => {
         const tagged = /\s(?:-t|--tag)[\s=]+["']?\$\{?(\w+)\}?:/.exec(line)?.[1];
         const file = /\s(?:-f|--file)[\s=]+["']?([\w./-]+)/.exec(line)?.[1];
-        // `-f ./Dockerfile`, `-f deploy//Dockerfile` — тот же файл, что `Dockerfile`
-        // в перечне: путь сравнивается в нормальной форме.
+        // `-f ./Dockerfile`, `-f deploy//Dockerfile` are the same file as `Dockerfile`
+        // in the list: the path is compared in normal form.
         return tagged !== undefined && file !== undefined && dockerfiles.includes(posix.normalize(file))
           ? [tagged]
           : [];
       });
 
-  /** Имя переменной, из которой задан образ (`${IMAGE_NAME}@…`, `$IMAGE_NAME:…`). */
+  /** Name of the variable the image is set from (`${IMAGE_NAME}@…`, `$IMAGE_NAME:…`). */
   const imageNameVariable = (image: string): string | undefined =>
     /^\$\{?(\w+)\}?(?:[:@]|$)/.exec(image)?.[1];
 
@@ -64,7 +64,7 @@ export function ciReaders({
       seen += 1;
       const variable = imageNameVariable(image);
       if (variable !== undefined && builtVariables.includes(variable)) {
-        // Образ, собранный CI из разобранного Dockerfile.
+        // An image built by CI from a parsed Dockerfile.
         return;
       }
       try {
@@ -83,7 +83,7 @@ export function ciReaders({
       if (isDocument(value) && typeof value.name === 'string') {
         return value.name;
       }
-      throw new Error(`${artifact}: ${at}: образ не разобран: ${JSON.stringify(value)}`);
+      throw new Error(`${artifact}: ${at}: image not parsed: ${JSON.stringify(value)}`);
     };
 
     const walk = (node: unknown, at: string): void => {
@@ -98,8 +98,8 @@ export function ciReaders({
         } catch (error) {
           problems.push(describeError(error));
         }
-        // Пакет nodejs дистрибутива судится по джобе (нужен порядок со строкой
-        // nodesource во всём скрипте), здесь — только то, что запрещено всегда.
+        // The distribution nodejs package is judged per job (the order relative to the
+        // nodesource line across the whole script is needed); here only what is always forbidden.
         problems.push(...nodeSubstitutions(node, `${artifact}: ${at}`));
         return;
       }
@@ -124,7 +124,7 @@ export function ciReaders({
           } else {
             if (key === 'PATH' && /(?:^|\.)(?:variables|environment)$/.test(at)) {
               problems.push(
-                `${artifact}: ${path}: PATH переопределён — какой node найдётся первым, не определить`,
+                `${artifact}: ${path}: PATH is overridden — which node is found first cannot be determined`,
               );
             }
             walk(value, path);
@@ -139,7 +139,7 @@ export function ciReaders({
     return { pins, problems, seen };
   };
 
-  /** Слияние конфигураций GitLab: хэши — вглубь, остальное — побеждает второй. */
+  /** Merging of GitLab configurations: hashes deeply, otherwise the second one wins. */
   const deepMerge = (base: Document, override: Document): Document => {
     const merged: Document = { ...base };
     for (const [key, value] of Object.entries(override)) {
@@ -156,9 +156,9 @@ export function ciReaders({
   };
 
   /**
-   * Пути local-include из значения `include` (строка, объект или список).
-   * remote/template/project/component, URL и маски — отказ: их содержимое гейт
-   * не прочтёт, а джобы оттуда исполняются так же, как свои.
+   * Paths of local includes from the `include` value (a string, an object or a list).
+   * remote/template/project/component, URLs and masks are a refusal: the gate cannot read their
+   * content, while jobs from there run the same way as the file's own.
    */
   const localIncludes = (value: unknown, at: string): { paths: string[]; problems: string[] } => {
     const paths: string[] = [];
@@ -173,7 +173,7 @@ export function ciReaders({
         (isDocument(item) && Object.keys(item).some((key) => !['local', 'rules'].includes(key)))
       ) {
         problems.push(
-          `${at}: include ${JSON.stringify(item)} — не local-файл репозитория: содержимое не прочитать`,
+          `${at}: include ${JSON.stringify(item)} is not a local file of the repository: its content cannot be read`,
         );
         continue;
       }
@@ -182,28 +182,28 @@ export function ciReaders({
     return { paths, problems };
   };
 
-  /** Метка ссылки `!reference` после разбора: первый элемент списка-пути. */
+  /** Label of a `!reference` link after parsing: the first element of the path list. */
   const GITLAB_REFERENCE = '__arch_gates_gitlab_reference__';
 
   /**
-   * Тег GitLab `!reference [джоба, ключ, …]` — в простой список с меткой первым
-   * элементом. Загрузчик YAML проекта (js-yaml `load`) тег не знает и бросает
-   * «unknown tag»: вся конфигурация CI становилась одним нарушением «не
-   * разобрано», и джобы в ней не судились вовсе. Тег узнаётся только как
-   * отдельное слово перед `[`; меняется лишь начало записи, поэтому многострочный
-   * список и кавычки внутри него не трогаются. Иная форма тега (не список)
-   * остаётся как есть — и загрузчик откажет, как прежде.
+   * The GitLab tag `!reference [job, key, …]` becomes a plain list with the label as its first
+   * element. The project's YAML loader (js-yaml `load`) does not know the tag and throws
+   * "unknown tag": the whole CI configuration became one "not
+   * parsed" violation, and the jobs in it were not judged at all. The tag is recognised only as
+   * a separate word before `[`; only the start of the entry changes, so a multi-line
+   * list and quotes inside it are not touched. Another form of the tag (not a list)
+   * stays as is — and the loader refuses, as before.
    */
   const markGitlabReferences = (text: string): string =>
     text.replace(/(^|[\s,[])!reference(\s*)\[/gm, `$1$2[ ${GITLAB_REFERENCE},`);
 
   /**
-   * Ссылки `!reference` слитой конфигурации — значениями, на которые они
-   * указывают (как их подставит GitLab, после слияния include). Путь — ключи от
-   * корня документа; вложенные ссылки разрешаются, глубже 10 уровней или по
-   * кругу — нарушение (GitLab ограничивает вложенность 10). Ссылка, которой нет,
-   * — нарушение, а не пустое место: скрипт по ней гейт не прочтёт (на её месте
-   * остаётся пустой список, чтобы остальная джоба судилась).
+   * `!reference` links of the merged configuration become the values they
+   * point to (as GitLab substitutes them, after merging includes). The path is keys from
+   * the document root; nested links are resolved, deeper than 10 levels or in a
+   * cycle is a violation (GitLab limits nesting to 10). A link that does not exist
+   * is a violation, not an empty place: the gate cannot read a script through it (an
+   * empty list stays in its place so that the rest of the job is judged).
    */
   const resolveGitlabReferences = (
     document: Document,
@@ -218,11 +218,11 @@ export function ciReaders({
         const path = node.slice(1);
         const label = `!reference [${path.join(', ')}]`;
         if (path.length === 0 || !path.every((key) => typeof key === 'string')) {
-          problems.push(`${artifact}: ${label} — путь не из имён`);
+          problems.push(`${artifact}: ${label} — the path is not made of names`);
           return [];
         }
         if (chain.includes(label) || chain.length >= 10) {
-          problems.push(`${artifact}: ${label} — ссылки по кругу или глубже 10 уровней`);
+          problems.push(`${artifact}: ${label} — links in a cycle or deeper than 10 levels`);
           return [];
         }
         let target: unknown = document;
@@ -230,7 +230,7 @@ export function ciReaders({
           target = isDocument(target) && Object.hasOwn(target, key) ? target[key] : undefined;
         }
         if (target === undefined) {
-          problems.push(`${artifact}: ${label} не найден — подставленное значение не прочитать`);
+          problems.push(`${artifact}: ${label} not found — the substituted value cannot be read`);
           return [];
         }
         return resolve(target, [...chain, label]);
@@ -244,18 +244,18 @@ export function ciReaders({
     return { document: isDocument(resolved) ? resolved : {}, problems };
   };
 
-  /** Конфигурация CI с её local-include, слитая как у GitLab (свой файл — поверх). */
+  /** A CI configuration with its local includes, merged as GitLab does (the own file on top). */
   const loadCi = (
     path: string,
     source: CiSource,
     visiting: readonly string[] = [],
   ): { document: Document; files: string[]; problems: string[] } => {
     if (visiting.includes(path)) {
-      return { document: {}, files: [], problems: [`${path}: include по кругу`] };
+      return { document: {}, files: [], problems: [`${path}: include cycle`] };
     }
     const loaded = source.load(markGitlabReferences(source.readText(path)));
     if (!isDocument(loaded)) {
-      return { document: {}, files: [path], problems: [`${path}: не отображение YAML`] };
+      return { document: {}, files: [path], problems: [`${path}: not a YAML mapping`] };
     }
     const { include, ...own } = loaded;
     const includes = localIncludes(include, path);
@@ -264,7 +264,9 @@ export function ciReaders({
     let document: Document = {};
     for (const child of includes.paths) {
       if (!source.inContext(child)) {
-        problems.push(`${path}: include «${child}» не в контексте сборки — в образе CI гейт его не прочтёт`);
+        problems.push(
+          `${path}: include "${child}" is not in the build context — the gate cannot read it in the CI image`,
+        );
       }
       try {
         const nested = loadCi(child, source, [...visiting, path]);
@@ -272,14 +274,14 @@ export function ciReaders({
         files.push(...nested.files);
         problems.push(...nested.problems);
       } catch (error) {
-        problems.push(`${path}: include «${child}»: ${describeError(error)}`);
+        problems.push(`${path}: include "${child}": ${describeError(error)}`);
       }
     }
 
     return { document: deepMerge(document, own), files, problems };
   };
 
-  /** Ключи верхнего уровня GitLab CI, которые не джобы. */
+  /** Top-level GitLab CI keys that are not jobs. */
   const CI_GLOBAL_KEYS = new Set([
     'default',
     'include',
@@ -295,27 +297,27 @@ export function ciReaders({
     'types',
   ]);
 
-  /** Джоба с разрешённым `extends` (хэши — вглубь, как у GitLab). */
+  /** A job with `extends` resolved (hashes deeply, as GitLab does). */
   const resolveJob = (document: Document, name: string, chain: readonly string[] = []): Document => {
     const job = document[name];
     if (!isDocument(job)) {
-      throw new Error(`extends: «${name}» не найден или не джоба`);
+      throw new Error(`extends: "${name}" not found or not a job`);
     }
     if (chain.includes(name) || chain.length > 11) {
-      throw new Error(`extends: цикл или глубже 11 уровней (${[...chain, name].join(' → ')})`);
+      throw new Error(`extends: a cycle or deeper than 11 levels (${[...chain, name].join(' → ')})`);
     }
     const parents = job.extends === undefined ? [] : Array.isArray(job.extends) ? job.extends : [job.extends];
     let resolved: Document = {};
     for (const parent of parents) {
       if (typeof parent !== 'string') {
-        throw new Error(`extends: «${JSON.stringify(parent)}» — не имя`);
+        throw new Error(`extends: "${JSON.stringify(parent)}" is not a name`);
       }
       resolved = deepMerge(resolved, resolveJob(document, parent, [...chain, name]));
     }
     return deepMerge(resolved, job);
   };
 
-  /** Строки скрипта (строка или вложенные списки строк); иное — отказ. */
+  /** Script lines (a string or nested lists of strings); anything else is a refusal. */
   const scriptLines = (value: unknown, at: string): string[] => {
     if (value === undefined) {
       return [];
@@ -326,7 +328,7 @@ export function ciReaders({
     if (Array.isArray(value)) {
       return value.flatMap((item, index) => scriptLines(item, `${at}[${index}]`));
     }
-    throw new Error(`${at}: скрипт не строка и не список: ${JSON.stringify(value)}`);
+    throw new Error(`${at}: script is neither a string nor a list: ${JSON.stringify(value)}`);
   };
 
   type CiReading = Reading & {
@@ -337,9 +339,9 @@ export function ciReaders({
   };
 
   /**
-   * Джобы CI: подмены Node в скрипте джобы и определимость Node у джобы,
-   * которая сама запускает node. Образ джобы — свой (с `extends`), иначе
-   * `default.image` или глобальный `image`, если `inherit.default` его пускает.
+   * CI jobs: Node substitutions in the job script and determinability of Node for a job
+   * that runs node itself. The job image is its own (with `extends`), otherwise
+   * `default.image` or the global `image`, if `inherit.default` lets it through.
    */
   const readCiJobs = (document: Document, artifact: string): Omit<CiReading, 'seen' | 'files'> => {
     const pins: Pin[] = [];
@@ -353,7 +355,7 @@ export function ciReaders({
         continue;
       }
       jobs.push(name);
-      const at = `${artifact}: джоба ${name}`;
+      const at = `${artifact}: job ${name}`;
       try {
         const job = resolveJob(document, name);
         const inherit = isDocument(job.inherit) ? job.inherit.default : undefined;
@@ -367,8 +369,8 @@ export function ciReaders({
           ...scriptLines(job.script, `${at}.script`),
           ...scriptLines(inherited('after_script'), `${at}.after_script`),
         ];
-        // Продолжения `\` склеены, как их увидит shell: команда пакетного
-        // менеджера не должна теряться на переносе строки.
+        // `\` continuations are joined the way the shell sees them: a package
+        // manager command must not get lost at a line break.
         const text = lines.join('\n').replace(/\\\r?\n/g, ' ');
         const ownNodesource = nodesourceMajors(text, at);
         problems.push(...distroNodejsProblems(text, at, false));
@@ -383,9 +385,9 @@ export function ciReaders({
           const major = typeof imageName === 'string' ? nodeImageMajor(imageName) : undefined;
           if (major === undefined && ownNodesource.length === 0) {
             problems.push(
-              `${at}: запускает ${[...new Set(nodeCommands)].join(', ')} на образе ${
-                typeof imageName === 'string' ? `«${imageName}»` : 'раннера по умолчанию'
-              } — Node не определить (нужен образ node:N или строка nodesource в джобе)`,
+              `${at}: runs ${[...new Set(nodeCommands)].join(', ')} on the image ${
+                typeof imageName === 'string' ? `"${imageName}"` : 'of the default runner'
+              } — Node cannot be determined (a node:N image or a nodesource line in the job is needed)`,
             );
           }
         }
@@ -393,7 +395,7 @@ export function ciReaders({
         const trigger = isDocument(job.trigger) ? job.trigger : undefined;
         if (trigger?.include !== undefined) {
           problems.push(
-            `${at}: trigger.include — дочерний конвейер гейт не судит; джобы с Node держать в этом файле`,
+            `${at}: trigger.include — the gate does not judge a child pipeline; keep jobs with Node in this file`,
           );
         }
       } catch (error) {

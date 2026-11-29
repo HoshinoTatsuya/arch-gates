@@ -14,7 +14,7 @@ const wordsOf = (text: string): readonly ShellWord[] => {
 };
 const parse = (text: string) => parseJestArgs(wordsOf(text), JEST_CLI_OPTIONS);
 
-describe('parseJestArgs: аргументы jest — как их читает yargs jest-cli', () => {
+describe('parseJestArgs: jest arguments as jest-cli yargs reads them', () => {
   it.each<[string, Record<string, readonly (string | null)[]>, readonly (string | null)[]]>([
     ['--bail 1', { bail: ['true'] }, ['1']],
     ['--bail=1', { bail: ['1'] }, []],
@@ -39,21 +39,21 @@ describe('parseJestArgs: аргументы jest — как их читает ya
   it.each([
     [
       '--frobnicate src/a',
-      'ключ jest --frobnicate неизвестен, а слово за ним (src/a) — его значение или путь: не разобрано',
+      'jest flag --frobnicate is unknown, and the word after it (src/a) is its value or a path: not parsed',
     ],
-    ['--frobnicate', 'ключ jest --frobnicate неизвестен: не разобрано'],
-    ['-q', 'ключ jest -q (в -q) неизвестен: не разобрано'],
-    ['--outputFile', 'ключ jest --outputFile без значения'],
-    ['-$X', 'ключ jest -$X задан подстановкой: не разобрано'],
-  ])('не разобрано: %j', (text, problem) => {
+    ['--frobnicate', 'jest flag --frobnicate is unknown: not parsed'],
+    ['-q', 'jest flag -q (in -q) is unknown: not parsed'],
+    ['--outputFile', 'jest flag --outputFile without a value'],
+    ['-$X', 'jest flag -$X is set by a substitution: not parsed'],
+  ])('not parsed: %j', (text, problem) => {
     expect(parse(text).problems).toEqual([problem]);
   });
 
   /**
-   * Гейт, сверяющий себя с чужим кодом, обязан читать код: снимок ключей — то,
-   * что отдаёт стоящий jest-cli, и таблица проекта берётся у его же jest.
+   * A gate that checks itself against someone else's code must read that code: the flag snapshot is what
+   * the installed jest-cli returns, and the project table is taken from the project's own jest.
    */
-  it('снимок ключей совпадает с yargsOptions стоящего jest-cli; таблица проекта — от его jest', () => {
+  it('the flag snapshot equals the yargsOptions of the installed jest-cli; the project table comes from its jest', () => {
     const fromJest = createRequire(require.resolve('jest/package.json'));
     const installed = (
       fromJest('jest-cli') as { yargsOptions: Record<string, { type?: string; alias?: string }> }

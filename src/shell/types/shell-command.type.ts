@@ -2,15 +2,15 @@ import type { ShellRedirect } from './shell-redirect.type';
 import type { ShellWord } from './shell-word.type';
 
 /**
- * Команда разобранного скрипта. Конвейеры и списки (`|`, `&&`, `;`, `&`)
- * сведены в последовательность команд: правилам нужен ВЫЗОВ программы, а не
- * порядок исполнения.
- *  - `simple` — присваивания перед командой, слова, перенаправления;
- *  - `compound` — составная команда: `body` — все вложенные списки по порядку
- *    (условие и ветки `if`, тело цикла, ветки `case`, тело функции, подоболочка,
- *    группа), `words` — данные заголовка (список `for … in`, слово и шаблоны
- *    `case`, операнды `[[ … ]]`), `nested` — подстановки, исполняемые в
- *    заголовке (`(( $(f) < 2 ))`).
+ * A command of a parsed script. Pipelines and lists (`|`, `&&`, `;`, `&`)
+ * are reduced to a sequence of commands: the rules need the CALL of a program, not
+ * the order of execution.
+ *  - `simple`: assignments before the command, words, redirections;
+ *  - `compound`: a compound command: `body` is all nested lists in order
+ *    (the condition and branches of `if`, a loop body, `case` branches, a function body, a subshell,
+ *    a group), `words` is the header data (the list of `for … in`, the word and the patterns of
+ *    `case`, the operands of `[[ … ]]`), `nested` are the substitutions executed in the
+ *    header (`(( $(f) < 2 ))`).
  */
 export type ShellCommand =
   | {
@@ -18,7 +18,7 @@ export type ShellCommand =
       readonly assignments: ReadonlyArray<{ readonly name: string; readonly value: ShellWord }>;
       readonly words: readonly ShellWord[];
       readonly redirects: readonly ShellRedirect[];
-      /** Номер строки начала команды в разобранном тексте (с 1). */
+      /** Line number of the start of the command in the parsed text (from 1). */
       readonly line: number;
     }
   | {

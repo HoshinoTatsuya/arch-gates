@@ -1,2 +1,2 @@
-/** Закрепление Node: где и какой мажор. */
+/** A Node pin: where and which major. */
 export type Pin = { at: string; major: number };

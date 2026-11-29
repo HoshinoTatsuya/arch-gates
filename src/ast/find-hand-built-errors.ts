@@ -6,7 +6,7 @@ import { asTsProgram } from './as-ts-program';
 import { asTsSourceFile } from './as-ts-source-file';
 import { ts } from './typescript-api';
 
-/** Потомок ли тип `Error` из стандартной библиотеки — по цепочке предков, а не по имени. */
+/** Whether a type descends from the standard library `Error`: by the ancestor chain, not by name. */
 const isErrorType = (
   program: TS.Program,
   checker: TS.TypeChecker,
@@ -33,12 +33,12 @@ const isErrorType = (
 };
 
 /**
- * `Reflect.construct(Класс, аргументы[, newTarget])` из стандартной библиотеки:
- * тип вызова — `any`, и проверка «тип результата — потомок Error» его не видит,
- * хотя это тот же `new Класс(…)`. Класс — `newTarget`, если он передан (его
- * прототип получит объект), иначе первый аргумент; ошибка — если его
- * конструктор возвращает потомка Error. Свой объект с именем `Reflect` не
- * считается: метод обязан быть объявлен в lib.
+ * `Reflect.construct(Class, args[, newTarget])` from the standard library:
+ * the call type is `any`, and the check "the result type descends from Error" does not see it,
+ * although it is the same `new Class(…)`. The class is `newTarget` if passed (its
+ * prototype is given to the object), otherwise the first argument; it is an error if its
+ * constructor returns a descendant of Error. A custom object named `Reflect` does not
+ * count: the method must be declared in lib.
  */
 const reflectConstructsError = (program: TS.Program, checker: TS.TypeChecker, node: TS.Node): boolean => {
   if (!ts.isCallExpression(node)) {
@@ -65,7 +65,7 @@ const reflectConstructsError = (program: TS.Program, checker: TS.TypeChecker, no
   );
 };
 
-/** Имя члена объектного литерала (`run() {}`, `run: () => …`, `get run()`) или `undefined`. */
+/** Member name of an object literal (`run() {}`, `run: () => …`, `get run()`) or `undefined`. */
 const literalMemberName = (node: TS.Node): string | undefined =>
   (ts.isMethodDeclaration(node) ||
     ts.isPropertyAssignment(node) ||
@@ -75,7 +75,7 @@ const literalMemberName = (node: TS.Node): string | undefined =>
     ? node.name.getText()
     : undefined;
 
-/** Узлы, через которые литерал остаётся «тем же значением»: имя пути не рвётся. */
+/** Nodes through which a literal stays "the same value": the path name is not broken. */
 const keepsLiteralPath = (node: TS.Node): boolean =>
   ts.isObjectLiteralExpression(node) ||
   ts.isArrayLiteralExpression(node) ||
@@ -85,17 +85,17 @@ const keepsLiteralPath = (node: TS.Node): boolean =>
   ts.isTypeAssertionExpression(node);
 
 /**
- * Где построена ошибка: `Класс.метод`, имя функции или константы модуля,
- * член объектного литерала модуля, `(модуль)`.
+ * Where an error is built: `Class.method`, the name of a function or module constant,
+ * a member of a module object literal, `(module)`.
  *
- * Член объектного литерала (0.5.0) называется путём от того, чем литерал
- * является: константа модуля — `handlers.run` (вложенный — `handlers.jobs.run`),
- * `export default {…}` — `default.run`, литерал без имени (аргумент вызова на
- * уровне модуля, `module.exports = {…}`) — `<литерал>.run`. Прежде такая
- * ошибка называлась `(модуль)` — одним местом на все литералы файла, — или
- * именем константы без члена. Литерал ВНУТРИ функции или члена класса
- * по-прежнему называется ими (`Класс.метод`, имя функции): там место уже
- * определено, и имена мест в допущениях не меняются.
+ * A member of an object literal (0.5.0) is named by the path from what the literal
+ * is: a module constant gives `handlers.run` (nested: `handlers.jobs.run`),
+ * `export default {…}` gives `default.run`, a literal without a name (a call argument at
+ * module level, `module.exports = {…}`) gives `<literal>.run`. Previously such an
+ * error was named `(module)` (one site for all literals of the file) or by
+ * the constant name without the member. A literal INSIDE a function or class member
+ * is still named by them (`Class.method`, the function name): there the site is already
+ * determined, and the site names in allowances do not change.
  */
 const siteOf = (node: TS.Node): string => {
   const path: string[] = [];
@@ -110,7 +110,7 @@ const siteOf = (node: TS.Node): string => {
       ts.isClassLike(current.parent)
     ) {
       const member = ts.isConstructorDeclaration(current) ? 'constructor' : current.name.getText();
-      return `${current.parent.name?.text ?? '(класс)'}.${member}`;
+      return `${current.parent.name?.text ?? '(class)'}.${member}`;
     }
     if (ts.isFunctionDeclaration(current) && current.name !== undefined) {
       return current.name.text;
@@ -129,26 +129,26 @@ const siteOf = (node: TS.Node): string => {
     const member = literalMemberName(current);
     if (member !== undefined) {
       if (!pathOpen) {
-        // Внутренний литерал стал значением внутри члена внешнего: место —
-        // член внешнего литерала, путь начинается заново.
+        // The inner literal became a value inside a member of the outer one: the site is
+        // the member of the outer literal, the path starts again.
         path.length = 0;
         pathOpen = true;
       }
       path.unshift(member);
     } else if (path.length > 0 && !keepsLiteralPath(current)) {
-      // Литерал стал частью другого выражения (аргумент вызова, присваивание):
-      // дальше имя пути — не имя литерала.
+      // The literal became part of another expression (call argument, assignment):
+      // from here on the path name is not the literal's name.
       pathOpen = false;
     }
   }
-  return path.length > 0 ? ['<литерал>', ...path].join('.') : '(модуль)';
+  return path.length > 0 ? ['<literal>', ...path].join('.') : '(module)';
 };
 
 /**
- * Ошибки, построенные руками (`Error` и любой его потомок), по файлам и местам:
- * файл (от корня) → место → число. Класс узнаётся по ТИПУ компилятора:
- * подкласс, псевдоним (`const A = Error`), вызов без `new` (`Error('x')`) и
- * `Reflect.construct(Error, …)` — те же находки.
+ * Hand-built errors (`Error` and any descendant) by files and sites:
+ * file (from the root) → site → count. The class is recognised by the compiler TYPE:
+ * a subclass, an alias (`const A = Error`), a call without `new` (`Error('x')`) and
+ * `Reflect.construct(Error, …)` give the same findings.
  */
 export function findHandBuiltErrors(
   typeProgram: TypeProgram,

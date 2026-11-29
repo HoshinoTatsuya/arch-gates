@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { fixtureProject } from '../testing/fixture-project';
 import { evaluateDestructiveMigrations } from './evaluate-destructive-migrations';
 
-/** drizzle-orm библиотеки (devDependency): каталог фикстуры во временном каталоге его не видит. */
+/** The library's drizzle-orm (devDependency): a fixture directory in a temporary directory does not see it. */
 const LIBRARY_ROOT = join(__dirname, '..', '..');
 
 const BREAK = '\n--> statement-breakpoint\n';
@@ -21,16 +21,17 @@ const journalOf = (tags: readonly string[]): string =>
     })),
   });
 
-/** Причина длиннее порога по умолчанию (60 знаков). */
-const REASON = 'Прежняя версия приложения объект не читает и не пишет: замер прода и ревью схемы.';
+/** A reason longer than the default threshold (60 characters). */
+const REASON =
+  'The previous version of the application does not read or write the object: production measurement and schema review.';
 
 /**
- * Три миграции, в каждой и разрешённое, и запрещённое:
- *  - 0000: внешний ключ на таблице, созданной в ней же, — аддитивно;
- *  - 0001: два оператора в одном куске (CREATE INDEX и DROP INDEX), DROP
- *    COLUMN, два DO-блока (номера #1 и #2);
- *  - 0002: ограничение на таблице из 0000 — уже существующей, `TRUNCATE` —
- *    незнакомая форма, незакрытый литерал — SQL не разобран.
+ * Three migrations, each with both an allowed and a forbidden case:
+ *  - 0000: a foreign key on a table created in the same migration — additive;
+ *  - 0001: two statements in one chunk (CREATE INDEX and DROP INDEX), DROP
+ *    COLUMN, two DO blocks (numbers #1 and #2);
+ *  - 0002: a constraint on a table from 0000 — already existing, `TRUNCATE` is
+ *    an unknown form, an unclosed literal — the SQL is not parsed.
  */
 const MIGRATIONS = {
   'migrations/meta/_journal.json': journalOf(['0000_init', '0001_contract', '0002_existing']),
@@ -41,27 +42,27 @@ const MIGRATIONS = {
     'CREATE INDEX "idx_old" ON "a" USING btree ("b_id");',
   ].join(BREAK),
   'migrations/0001_contract.sql': [
-    '-- шапка; точка с запятой в комментарии\nCREATE INDEX "idx_new" ON "a" USING btree ("b_id", "id");\nDROP INDEX "idx_old";',
+    '-- header; a semicolon in a comment\nCREATE INDEX "idx_new" ON "a" USING btree ("b_id", "id");\nDROP INDEX "idx_old";',
     'ALTER TABLE "b" DROP COLUMN "legacy";',
-    'DO $$ BEGIN IF EXISTS (SELECT 1 FROM "a") THEN RAISE EXCEPTION \'DROP; нельзя\'; END IF; END $$;',
-    "DO $$ BEGIN RAISE NOTICE 'второй'; END $$;",
+    'DO $$ BEGIN IF EXISTS (SELECT 1 FROM "a") THEN RAISE EXCEPTION \'DROP; forbidden\'; END IF; END $$;',
+    "DO $$ BEGIN RAISE NOTICE 'second'; END $$;",
   ].join(BREAK),
   'migrations/0002_existing.sql': [
     'ALTER TABLE "a" ADD CONSTRAINT "a_check" CHECK ("id" IS NOT NULL);',
     'TRUNCATE "b";',
-    'COMMENT ON TABLE "a" IS \'не закрыто',
+    'COMMENT ON TABLE "a" IS \'not closed',
   ].join(BREAK),
 };
 
 /**
- * Причина по умолчанию своя у каждой записи: одна фраза у нескольких записей —
- * необъяснённая (0.10.2, `judgeReasons`).
+ * The default reason is unique to each entry: one phrase on several entries is
+ * unexplained (0.10.2, `judgeReasons`).
  */
 const entry = (
   migration: string,
   operation: string,
   objects: readonly unknown[],
-  reason: unknown = `${REASON} Запись: ${migration} · ${operation} · ${objects.map(String).join(', ')}.`,
+  reason: unknown = `${REASON} Entry: ${migration} · ${operation} · ${objects.map(String).join(', ')}.`,
 ) => ({
   migration,
   operation,
@@ -69,14 +70,14 @@ const entry = (
   reason,
 });
 
-/** Допущения, покрывающие часть находок: DROP INDEX, DO #1 и ограничение 0002. */
+/** Allowances covering part of the findings: DROP INDEX, DO #1 and the 0002 constraint. */
 const BASE_ALLOWLIST = [
   entry('0001_contract', 'DROP INDEX', ['idx_old']),
   entry('0001_contract', 'DO', ['#1']),
   entry('0002_existing', 'ADD CONSTRAINT', ['a.a_check']),
 ];
 
-describe('evaluateDestructiveMigrations: разрушающий DDL — только с причиной', () => {
+describe('evaluateDestructiveMigrations: destructive DDL only with a reason', () => {
   const project = fixtureProject(MIGRATIONS);
   afterAll(() => project.cleanup());
   const migrationsFolder = join(project.root, 'migrations');
@@ -89,7 +90,7 @@ describe('evaluateDestructiveMigrations: разрушающий DDL — толь
       ...extra,
     });
 
-  it('выборка: миграции журнала и операторы всех кусков, включая несколько в одном куске', () => {
+  it('sample: journal migrations and statements of all chunks, including several in one chunk', () => {
     const report = evaluate(BASE_ALLOWLIST);
 
     expect(report.readFailure).toBeNull();
@@ -98,12 +99,12 @@ describe('evaluateDestructiveMigrations: разрушающий DDL — толь
       '0001_contract',
       '0002_existing',
     ]);
-    // 4 + 5 (CREATE INDEX и DROP INDEX в одном куске) + 2 (незакрытый литерал
-    // операторов не даёт).
+    // 4 + 5 (CREATE INDEX and DROP INDEX in one chunk) + 2 (the unclosed literal
+    // yields no statements).
     expect(report.statementCount).toBe(11);
   });
 
-  it('находки: DO нумеруются в миграции, ограничение на таблице этой миграции — не находка', () => {
+  it('findings: DO blocks are numbered within the migration, a constraint on a table of this migration is not a finding', () => {
     const report = evaluate(BASE_ALLOWLIST);
 
     expect(
@@ -117,7 +118,7 @@ describe('evaluateDestructiveMigrations: разрушающий DDL — толь
     ]);
   });
 
-  it('созданные таблицы не переходят в следующую миграцию: таблица из 0000 в 0002 — существующая', () => {
+  it('created tables do not carry over to the next migration: a table from 0000 is an existing one in 0002', () => {
     const report = evaluate(BASE_ALLOWLIST);
     const objects = report.findings.map((finding) => finding.object);
 
@@ -125,16 +126,16 @@ describe('evaluateDestructiveMigrations: разрушающий DDL — толь
     expect(objects).not.toContain('a.a_b_fk');
   });
 
-  it('находка без записи — нарушение с подсказкой; находка с записью — нет', () => {
+  it('a finding without an entry is a violation with a hint; a finding with an entry is not', () => {
     const report = evaluate(BASE_ALLOWLIST);
 
     expect(report.missing.map((message) => message.split(' — ')[0])).toEqual([
       '0001_contract · DROP COLUMN · b.legacy',
       '0001_contract · DO · #2',
     ]);
-    expect(report.missing[0]).toContain('«ALTER TABLE "b" DROP COLUMN "legacy"»');
+    expect(report.missing[0]).toContain('"ALTER TABLE "b" DROP COLUMN "legacy""');
     expect(report.missing[0]).toContain(
-      'запись в src/architecture/allowlists/destructive-migration-statements.json с причиной',
+      'an entry in src/architecture/allowlists/destructive-migration-statements.json with a reason',
     );
     expect(report.allowed).toEqual([
       '0001_contract · DROP INDEX · idx_old',
@@ -148,17 +149,17 @@ describe('evaluateDestructiveMigrations: разрушающий DDL — толь
     });
   });
 
-  it('незнакомая форма и неразобранный SQL — unclassified, и allowlist их не покрывает', () => {
+  it('an unknown form and unparsed SQL are unclassified, and the allowlist does not cover them', () => {
     const report = evaluate([...BASE_ALLOWLIST, entry('0002_existing', 'DROP TABLE', ['b'])]);
 
     expect(report.unclassified).toEqual([
-      '0002_existing: форма оператора не известна гейту — «TRUNCATE "b"»',
-      "0002_existing: SQL не разобран — незакрытый литерал '…",
+      '0002_existing: statement form is not known to the gate — "TRUNCATE "b""',
+      "0002_existing: SQL not parsed — unclosed literal '…",
     ]);
     expect(report.stale).toEqual(['0002_existing · DROP TABLE · b']);
   });
 
-  it('устаревшая и повторная записи названы; повтор не мешает своей находке', () => {
+  it('stale and repeated entries are named; a repeat does not hide its own finding', () => {
     const report = evaluate([
       ...BASE_ALLOWLIST,
       entry('0001_contract', 'DROP TABLE', ['ghost']),
@@ -173,46 +174,46 @@ describe('evaluateDestructiveMigrations: разрушающий DDL — толь
     ]);
   });
 
-  it('запись не той формы: миграции нет, операция не известна, объектов нет, причина коротка, не объект', () => {
+  it('an entry of the wrong shape: no migration, unknown operation, no objects, short reason, not an object', () => {
     const report = evaluate([
       entry('0001_contract', 'DROP INDEX', ['idx_old']),
       entry('0009_absent', 'DROP INDEX', ['x']),
       entry('0001_contract', 'DROP EVERYTHING', ['y']),
       entry('0001_contract', 'DROP INDEX', []),
-      entry('0001_contract', 'DO', ['#2'], 'так надо'),
-      'строка',
+      entry('0001_contract', 'DO', ['#2'], 'it has to be so'),
+      'a string',
       entry('0001_contract', 'DROP COLUMN', [1]),
       { migration: '0001_contract', operation: 'DROP COLUMN', objects: 'b.legacy' },
     ]);
 
     expect(report.invalid).toEqual([
-      '#1: миграции «0009_absent» нет в журнале',
-      '#2: операция «DROP EVERYTHING» не известна',
-      '#3: пустой список объектов',
-      '#4: причина короче 60 знаков',
-      '#5: запись не объект',
-      '#6: объект не строка',
-      '#6: пустой список объектов',
-      '#7: поле reason не строка',
-      '#7: поле objects не массив',
-      '#7: пустой список объектов',
-      '#7: причина короче 60 знаков',
+      '#1: migration "0009_absent" is not in the journal',
+      '#2: operation "DROP EVERYTHING" is not known',
+      '#3: empty list of objects',
+      '#4: reason is shorter than 60 characters',
+      '#5: entry is not an object',
+      '#6: object is not a string',
+      '#6: empty list of objects',
+      '#7: field reason is not a string',
+      '#7: field objects is not an array',
+      '#7: empty list of objects',
+      '#7: reason is shorter than 60 characters',
     ]);
   });
 
-  it('порог причины задаётся: короткая причина проходит под меньшим порогом и не проходит под умолчанием', () => {
-    const allowlist = [entry('0001_contract', 'DO', ['#2'], 'бэкфилл колонки')];
+  it('the reason threshold is configurable: a short reason passes under a lower threshold and fails under the default', () => {
+    const allowlist = [entry('0001_contract', 'DO', ['#2'], 'column backfill')];
 
     expect(evaluate(allowlist, { minReasonLength: 10 }).invalid).toEqual([]);
-    expect(evaluate(allowlist).invalid).toEqual(['#0: причина короче 60 знаков']);
+    expect(evaluate(allowlist).invalid).toEqual(['#0: reason is shorter than 60 characters']);
   });
 
-  it('allowlist не массив — нарушение, а не пустой список', () => {
-    expect(evaluate({}).invalid).toEqual(['allowlist не массив записей']);
+  it('an allowlist that is not an array is a violation, not an empty list', () => {
+    expect(evaluate({}).invalid).toEqual(['allowlist is not an array of entries']);
   });
 });
 
-describe('evaluateDestructiveMigrations: выборка, которая выродилась, видна', () => {
+describe('evaluateDestructiveMigrations: a degenerate sample is visible', () => {
   const project = fixtureProject({
     'empty/meta/_journal.json': journalOf([]),
     'shapeless/meta/_journal.json': '{}',
@@ -228,7 +229,7 @@ describe('evaluateDestructiveMigrations: выборка, которая выро
       drizzleFrom: LIBRARY_ROOT,
     });
 
-  it('пустой журнал: ноль миграций и операторов без отказа — потолок держит потребитель', () => {
+  it('an empty journal: zero migrations and statements without a refusal — the floor is held by the consumer', () => {
     const report = evaluate('empty', [entry('0000_init', 'DROP TABLE', ['t'])]);
 
     expect(report).toEqual({
@@ -241,16 +242,16 @@ describe('evaluateDestructiveMigrations: выборка, которая выро
       missing: [],
       stale: ['0000_init · DROP TABLE · t'],
       repeated: [],
-      invalid: ['#0: миграции «0000_init» нет в журнале'],
+      invalid: ['#0: migration "0000_init" is not in the journal'],
     });
   });
 
   it.each([
     ['nojournal', /_journal\.json/],
-    ['shapeless', /нет массива entries/],
-    ['untagged', /запись 0 без строкового tag/],
+    ['shapeless', /no entries array/],
+    ['untagged', /entry 0 without a string tag/],
     ['fileless', /0000_gone\.sql/],
-  ])('журнал не прочитан (%s) — readFailure, а не «миграций нет»', (folder, failure) => {
+  ])('journal not read (%s) is a readFailure, not "no migrations"', (folder, failure) => {
     const report = evaluate(folder);
 
     expect(report.readFailure).toMatch(failure);
@@ -260,12 +261,12 @@ describe('evaluateDestructiveMigrations: выборка, которая выро
 });
 
 /**
- * Внешний аудит 14.11.2026: два безымянных UNIQUE на одной таблице — два
- * ключа, и запись на один не покрывает второй; ограничение на таблице из
- * `CREATE TABLE … AS` той же миграции — не находка, на таблице прежней
- * миграции — находка.
+ * External audit 14.11.2026: two unnamed UNIQUE constraints on one table are two
+ * keys, and an entry for one does not cover the second; a constraint on a table from
+ * `CREATE TABLE … AS` of the same migration is not a finding, on a table of an earlier
+ * migration it is.
  */
-describe('evaluateDestructiveMigrations: безымянные ограничения и таблица из запроса', () => {
+describe('evaluateDestructiveMigrations: unnamed constraints and a table from a query', () => {
   const project = fixtureProject({
     'migrations/meta/_journal.json': journalOf(['0000_init', '0001_unique']),
     'migrations/0000_init.sql': [
@@ -280,7 +281,7 @@ describe('evaluateDestructiveMigrations: безымянные ограничен
   });
   afterAll(() => project.cleanup());
 
-  it('запись на u.unique(a) не покрывает u.unique(b); ограничение на таблице из запроса — не находка', () => {
+  it('an entry for u.unique(a) does not cover u.unique(b); a constraint on a table from a query is not a finding', () => {
     const report = evaluateDestructiveMigrations({
       migrationsFolder: join(project.root, 'migrations'),
       allowlist: [entry('0001_unique', 'ADD CONSTRAINT', ['u.unique(a)'])],

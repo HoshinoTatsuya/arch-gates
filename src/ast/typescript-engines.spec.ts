@@ -12,23 +12,23 @@ const { load } = createRequire(__filename)('js-yaml') as { load: (text: string) 
 const ROOT = resolve(__dirname, '..', '..');
 
 /**
- * Главный вход `typescript` 7.x — ровно это (lib/version.cjs 7.0.2): JS API
- * компилятора в нём нет, оно ушло в `typescript/unstable/*`.
+ * The main entry of `typescript` 7.x is exactly this (lib/version.cjs 7.0.2): it has no
+ * compiler JS API, which moved to `typescript/unstable/*`.
  */
 const TYPESCRIPT_7_ENTRY = Object.freeze({ version: '7.0.2', versionMajorMinor: '7.0' });
 
 /**
- * Дополнительные фикстуры для разборов, которых нет в `GATE_CONTROLS`: потолок
- * воркеров в JS-конфигурации jest (с комментарием, где та же строка — не
- * значение), devcontainer с комментариями (JSONC), валидатор окружения и
- * константы из выражений.
+ * Extra fixtures for parses that `GATE_CONTROLS` does not have: the worker
+ * ceiling in a JS jest configuration (with a comment where the same line is not
+ * a value), a devcontainer with comments (JSONC), an environment validator and
+ * constants from expressions.
  */
 const EXTRA_FIXTURE: Readonly<Record<string, string>> = {
   'package.json': JSON.stringify({ scripts: { test: 'jest' } }),
   'jest.config.js':
-    "// было maxWorkers: 2\nmodule.exports = { maxWorkers: '100%', projects: [{ maxWorkers: 2 }] };\n",
+    "// was maxWorkers: 2\nmodule.exports = { maxWorkers: '100%', projects: [{ maxWorkers: 2 }] };\n",
   '.devcontainer/devcontainer.json':
-    '{\n  // образ\n  "image": "node:22-bookworm",\n  "features": { "ghcr.io/devcontainers/features/node:1": { "version": "20" } },\n}\n',
+    '{\n  // image\n  "image": "node:22-bookworm",\n  "features": { "ghcr.io/devcontainers/features/node:1": { "version": "20" } },\n}\n',
   'src/env.ts':
     "import { z } from 'zod';\nexport const ENV = z.object({ A: z.string(), B: z.string().optional(), C: z.number().default(1) });\n",
   'src/timing.spec.ts': [
@@ -47,19 +47,19 @@ const EXTRA_FIXTURE: Readonly<Record<string, string>> = {
 };
 
 /**
- * Всё, что пакет находит компилятором: контрольные проекты каждого правила,
- * контрольный пример ошибок по типам, разбор КАЖДОГО исходника самого пакета
- * (сущности, замеры часов, сессионное состояние, метрики), ошибки по типам и
- * подавления проверки типов на дереве пакета, разборы дополнительной фикстуры.
- * Движок спрашивается последним: на пакете, который компилятор не загрузил,
- * отказ виден на первом же разборе.
+ * Everything the package finds with the compiler: the control projects of every rule,
+ * the control example of type-based errors, parsing EVERY source of the package itself
+ * (entities, clock measurements, session state, metrics), type-based errors and
+ * type-check suppressions on the package tree, parses of the extra fixture.
+ * The engine is asked last: on a package whose compiler did not load,
+ * the refusal is visible on the very first parse.
  */
 const judgeAll = (api: typeof Internals): Record<string, unknown> => {
   const judges = gateControlJudges(api, load);
   const controls = Object.fromEntries(
     Object.entries(GATE_CONTROLS).map(([name, control]) => {
       const judge = judges[name];
-      return [name, judge === undefined ? 'нет судьи' : api.checkGateControl(control, judge)];
+      return [name, judge === undefined ? 'no judge' : api.checkGateControl(control, judge)];
     }),
   );
   const config = { root: ROOT, ratchetFormatter: 'none' as const };
@@ -109,11 +109,11 @@ const judgeAll = (api: typeof Internals): Record<string, unknown> => {
 };
 
 /**
- * Пакет, загруженный заново (свой реестр модулей), и всё, что он нашёл. Для
- * `typescript-7` главный вход `typescript` подменён входом TypeScript 7 на
- * ВСЁ время оценки: компилятор загружается лениво, при первом разборе, и после
- * снятия подмены пакет взял бы компилятор проекта — сравнение стало бы
- * сравнением движка с самим собой (поэтому движок и утверждается).
+ * The package loaded anew (its own module registry) and everything it found. For
+ * `typescript-7` the main entry of `typescript` is replaced with the TypeScript 7 entry for
+ * the WHOLE evaluation: the compiler is loaded lazily, on the first parse, and after
+ * the replacement is removed the package would take the project's compiler: the comparison would become
+ * a comparison of the engine with itself (which is why the engine is asserted).
  */
 const judgeWith = (typescript: 'project' | 'typescript-7'): Record<string, unknown> => {
   let result: Record<string, unknown> | undefined;
@@ -128,13 +128,13 @@ const judgeWith = (typescript: 'project' | 'typescript-7'): Record<string, unkno
     }
   });
   if (result === undefined) {
-    throw new Error('оценка не выполнилась');
+    throw new Error('the evaluation did not run');
   }
   return result;
 };
 
-describe('движок TypeScript: одинаковые находки на любом компиляторе', () => {
-  it('TypeScript проекта (5.9) и TypeScript 7 (через @typescript/typescript6) — те же находки у каждого правила', () => {
+describe('TypeScript engine: identical findings on any compiler', () => {
+  it('the project TypeScript (5.9) and TypeScript 7 (through @typescript/typescript6) give the same findings for every rule', () => {
     const { engine: latestEngine, ...latest } = judgeWith('typescript-7');
     const { engine: projectEngine, ...project } = judgeWith('project');
     expect([projectEngine, latestEngine]).toEqual([
@@ -143,7 +143,7 @@ describe('движок TypeScript: одинаковые находки на лю
     ]);
     expect(latest).toEqual(project);
 
-    // Выборка не выродилась: сравнивались находки, а не два пустых ответа.
+    // The sample did not degenerate: findings were compared, not two empty answers.
     const controls = project.controls as Record<string, { red: string[]; green: string[]; errors: string[] }>;
     expect(Object.keys(controls).length).toBeGreaterThanOrEqual(11);
     for (const [name, verdict] of Object.entries(controls)) {

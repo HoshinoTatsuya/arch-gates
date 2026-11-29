@@ -5,11 +5,11 @@ import type { JestCliOption } from '../../types/jest-cli-option.type';
 import { JEST_CLI_OPTIONS } from './jest-cli-options.constant';
 
 /**
- * Таблица ключей jest ПРОЕКТА: `jest-cli`, от которого запускается `jest`
- * проекта (`yargsOptions`). Ключи между мажорами jest меняются
- * (`--testPathPattern` → `--testPathPatterns`), и таблица из головы правила
- * разошлась бы с тем, что примет jest. Jest не найден или таблица не той
- * формы — снимок JEST_CLI_OPTIONS (`source: 'snapshot'`).
+ * The flag table of the PROJECT's jest: the `jest-cli` from which the project's `jest`
+ * runs (`yargsOptions`). Flags change between jest majors
+ * (`--testPathPattern` → `--testPathPatterns`), and a table from the rule's head
+ * would drift from what jest accepts. Jest not found or a table of the wrong
+ * shape — the JEST_CLI_OPTIONS snapshot (`source: 'snapshot'`).
  */
 export function readJestCliOptions(root: string): {
   readonly options: Readonly<Record<string, JestCliOption>>;
@@ -19,8 +19,8 @@ export function readJestCliOptions(root: string): {
     const { createRequire } = process.getBuiltinModule('node:module');
     const fromRoot = createRequire(join(root, 'package.json'));
     const jestManifest = realpathSync(fromRoot.resolve('jest/package.json'));
-    // Jest проекта лежит в node_modules корня или его предка; найденный по
-    // NODE_PATH в другом месте — не jest проекта.
+    // The project's jest lies in node_modules of the root or of its ancestor; one found through
+    // NODE_PATH elsewhere is not the project's jest.
     const base = jestManifest.slice(0, jestManifest.indexOf(`${sep}node_modules${sep}`));
     const realRoot = realpathSync(root);
     if (base === '' || !(realRoot === base || realRoot.startsWith(`${base}${sep}`))) {

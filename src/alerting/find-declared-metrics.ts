@@ -4,11 +4,11 @@ import { ts } from '../ast/typescript-api';
 import type { ParsedSource } from '../types/parsed-source.type';
 
 /**
- * Имена метрик, объявленных в файле: prom-client (`new Counter({ name: 'x' })`,
- * `Gauge`, `Histogram`, `Summary`, в том числе `client.Counter`) и OpenTelemetry
+ * Names of metrics declared in a file: prom-client (`new Counter({ name: 'x' })`,
+ * `Gauge`, `Histogram`, `Summary`, including `client.Counter`) and OpenTelemetry
  * (`meter.createCounter('x')`, `createHistogram`, `createUpDownCounter`,
- * `createGauge`, `createObservable*`). Имя не литералом (`name: PREFIX + 'x'`)
- * — `dynamic`: покрытие такой метрики из кода не проверить.
+ * `createGauge`, `createObservable*`). A name that is not a literal (`name: PREFIX + 'x'`)
+ * is `dynamic`: coverage of such a metric cannot be checked from code.
  */
 export function findDeclaredMetrics(parsed: ParsedSource): {
   readonly names: readonly string[];

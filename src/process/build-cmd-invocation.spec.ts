@@ -2,11 +2,11 @@ import { emulateCmdExe } from '../testing/emulate-cmd-exe';
 import { buildCmdInvocation } from './build-cmd-invocation';
 
 /**
- * Строка запуска `.cmd` проверяется моделью cmd.exe + MSVCRT (`emulateCmdExe`,
- * строже настоящего): программа и КАЖДЫЙ аргумент обязаны дойти буквально.
- * Контроли ниже доказывают, что модель отличает сломанную строку от верной.
+ * The launch line of a `.cmd` is checked with a model of cmd.exe + MSVCRT (`emulateCmdExe`,
+ * stricter than the real one): the program and EACH argument must arrive literally.
+ * The controls below prove that the model tells a broken line from a correct one.
  */
-describe('buildCmdInvocation: cmd.exe /d /s /c "<строка>" для обёртки .cmd', () => {
+describe('buildCmdInvocation: cmd.exe /d /s /c "<line>" for a .cmd wrapper', () => {
   const wrapper = 'C:\\Program Files (x86)\\A&B %USERPROFILE% ^!;\\node_modules\\.bin\\biome.cmd';
   const hostile = [
     'format',
@@ -22,17 +22,17 @@ describe('buildCmdInvocation: cmd.exe /d /s /c "<строка>" для обёр�
     '^',
   ];
 
-  it('программа и каждый аргумент (пробелы, кавычки, %, ^, &, !, слэши, пустой) доходят буквально', () => {
+  it('the program and each argument (spaces, quotes, %, ^, &, !, slashes, empty) arrive literally', () => {
     const invocation = buildCmdInvocation(wrapper, hostile, 'C:\\Windows\\system32\\cmd.exe');
     expect(invocation.command).toBe('C:\\Windows\\system32\\cmd.exe');
     expect(emulateCmdExe(invocation.args)).toEqual({ program: wrapper, argv: hostile });
   });
 
-  it.each(hostile.map((arg) => [arg]))('по одному: %j', (arg) => {
+  it.each(hostile.map((arg) => [arg]))('one at a time: %j', (arg) => {
     expect(emulateCmdExe(buildCmdInvocation(wrapper, [arg], 'cmd.exe').args).argv).toEqual([arg]);
   });
 
-  it('comspec по умолчанию — из окружения, иначе cmd.exe', () => {
+  it('the default comspec comes from the environment, otherwise cmd.exe', () => {
     const saved = process.env.comspec;
     try {
       process.env.comspec = 'D:\\cmd.exe';
@@ -48,26 +48,26 @@ describe('buildCmdInvocation: cmd.exe /d /s /c "<строка>" для обёр�
     }
   });
 
-  it('путь обёртки с кавычкой или переводом строки — отказ до запуска', () => {
+  it('a wrapper path with a quote or a line break is a refusal before launch', () => {
     expect(() => buildCmdInvocation('a"b.cmd', [])).toThrow(/cmd\.exe/);
     expect(() => buildCmdInvocation('a\nb.cmd', [])).toThrow(/cmd\.exe/);
   });
 
-  describe('контроли модели cmd.exe: сломанная строка — отказ или искажение', () => {
-    // Так склеивал Node при shell: true с аргументами в кавычках.
-    it('%VAR% в кавычках — раскрылось бы', () => {
-      expect(() => emulateCmdExe(['/d', '/s', '/c', '""x.cmd" "%PATH%""'])).toThrow(/раскрыл/);
+  describe('controls of the cmd.exe model: a broken line is a refusal or a distortion', () => {
+    // This is how Node joined arguments in quotes with shell: true.
+    it('%VAR% in quotes would be expanded', () => {
+      expect(() => emulateCmdExe(['/d', '/s', '/c', '""x.cmd" "%PATH%""'])).toThrow(/would expand/);
     });
 
-    it('& вне кавычек — команда разрезана', () => {
-      expect(() => emulateCmdExe(['/d', '/s', '/c', '"x.cmd a & b"'])).toThrow(/разрезал/);
+    it('& outside quotes cuts the command', () => {
+      expect(() => emulateCmdExe(['/d', '/s', '/c', '"x.cmd a & b"'])).toThrow(/would cut/);
     });
 
-    it('обёртка .cmd снимает ^ дважды: одинарно экранированный ^ теряется', () => {
+    it('a .cmd wrapper removes ^ twice: a singly escaped ^ is lost', () => {
       expect(emulateCmdExe(['/d', '/s', '/c', '"x.cmd ^^^"a^ b^^^" c^^d"']).argv).toEqual(['a b', 'cd']);
     });
 
-    it('MSVCRT: \\" — кавычка, \\\\" — слэш и граница кавычек', () => {
+    it('MSVCRT: \\" is a quote, \\\\" is a slash and a quote boundary', () => {
       expect(emulateCmdExe(['/d', '/s', '/c', '"x.exe "a\\"b" "c\\\\" d"']).argv).toEqual([
         'a"b',
         'c\\',
@@ -75,8 +75,8 @@ describe('buildCmdInvocation: cmd.exe /d /s /c "<строка>" для обёр�
       ]);
     });
 
-    it('не /d /s /c "<строка>" — отказ', () => {
-      expect(() => emulateCmdExe(['/c', 'x.cmd'])).toThrow(/ждёт/);
+    it('not /d /s /c "<line>" is a refusal', () => {
+      expect(() => emulateCmdExe(['/c', 'x.cmd'])).toThrow(/expects/);
     });
   });
 });

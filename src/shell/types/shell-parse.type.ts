@@ -1,9 +1,9 @@
 import type { ShellCommand } from './shell-command.type';
 
 /**
- * Итог разбора скрипта. Не разобрано — `ok: false` с причиной и строкой:
- * «не смог разобрать» и «вызова нет» — разные ответы, и правило обязано
- * судить первый как нарушение.
+ * The result of parsing a script. Not parsed gives `ok: false` with a reason and a line:
+ * "could not parse" and "no call" are different answers, and a rule must
+ * judge the first one as a violation.
  */
 export type ShellParse =
   | { readonly ok: true; readonly commands: readonly ShellCommand[] }
