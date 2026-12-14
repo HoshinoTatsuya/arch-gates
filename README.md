@@ -336,6 +336,10 @@ pnpm run test:consumers   # packed tarball in throwaway CJS/ESM projects with Ty
 Needs Node 24+, pnpm (version from `packageManager`) and `git`; the consumer matrix needs network
 access to install TypeScript versions. No Docker or databases are required.
 
+## Security
+
+Report vulnerabilities privately, as described in [SECURITY.md](./SECURITY.md); please do not open a public issue for one.
+
 ## License
 
 [MIT](LICENSE) © 2026 Hoshino Tatsuya
